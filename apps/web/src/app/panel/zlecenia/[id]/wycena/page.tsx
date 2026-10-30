@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LoadingList } from "@/components/panel/primitives";
 import { formatDateTime } from "@/lib/dates";
 import type { VatRate } from "@/lib/money";
+import { aiConfigured } from "@/server/ai";
 import { requireUser } from "@/server/auth";
 import { clientPageUrl } from "@/server/origin";
 import { getJob, listPriceItems } from "@/server/queries";
@@ -74,6 +75,8 @@ async function Quote({ params }: { params: Params }) {
       catalog={catalog.map((item) => ({ id: item.id, name: item.name, unit: item.unit, priceCents: item.priceCents }))}
       suggestedVat={suggestVat(job.propertyType, job.usableArea)}
       share={{ url: await clientPageUrl(job.clientToken), phone: job.client.phone, email: job.client.email }}
+      // Bez klucza API: w wersji testowej przykład działania, w produkcji tylko informacja.
+      ai={aiConfigured() ? "on" : process.env.NODE_ENV !== "production" ? "example" : "off"}
     />
   );
 }

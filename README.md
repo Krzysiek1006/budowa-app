@@ -1,12 +1,14 @@
-# BUDOWA
+# Ekipo
 
-Program dla firm budowlanych, remontowych, wykończeniowych i instalacyjnych: zlecenia, kalendarz ekipy, wyceny, prace dodatkowe, koszty i kontakt z klientem.
+Program dla firm budowlanych, remontowych, wykończeniowych i instalacyjnych: zlecenia, wyceny (także z AI ze zdjęć i opisu), kalendarz, pracownicy z godzinami i wypłatami, ekipy, podwykonawcy, koszty i kontakt z klientem.
+
+„Ekipo” to nazwa robocza. Przed publikacją sprawdź znak towarowy i wolną domenę. Nazwę zmienia się w jednym miejscu: `apps/web/src/content/brand.ts`. Znak (libella poziomicy) jest w `apps/web/src/components/ui.tsx` i `apps/web/src/app/icon.svg`.
 
 ## Co jest w repozytorium
 
 | Ścieżka | Zawartość |
 |---|---|
-| `apps/web` | Next.js 16, TypeScript i Tailwind CSS 4: landing page, panel firmy w przeglądarce i strona zlecenia dla klienta. |
+| `apps/web` | Next.js 16, TypeScript i Tailwind CSS 4: strona główna, panel firmy w przeglądarce i strona zlecenia dla klienta. |
 | `DESIGN.md` | System wizualny: kolory, typografia, odstępy, komponenty. |
 | `analiza-rynku-polski-jobber.md` | Analiza rynku i rekomendacje produktowe. |
 
@@ -24,7 +26,7 @@ npm run dev
 
 Aplikacja będzie pod adresem http://localhost:3000. Panel firmy jest pod `/panel`.
 
-Na stronie logowania jest przycisk „Wejdź do konta demo”. Zakłada on konto z przykładowymi klientami, zleceniami i trzema ekipami. Można też założyć własne konto pod `/rejestracja`. Baza danych to lokalny plik `apps/web/.data/budowa.db`, który powstaje sam przy pierwszym uruchomieniu. Żeby zacząć od zera, wystarczy go usunąć przy zatrzymanym serwerze.
+Na stronie logowania jest przycisk „Wejdź do konta demo”. Zakłada on konto w pakiecie Firma z przykładowymi klientami, zleceniami, dwiema ekipami, pięcioma pracownikami z godzinami i zaliczkami oraz dwoma podwykonawcami. Można też założyć własne konto pod `/rejestracja` i wybrać pakiet; link `/rejestracja?pakiet=solo` (albo `zespol`, `firma`) od razu go zaznacza. Baza danych to lokalny plik `apps/web/.data/budowa.db`, który powstaje sam przy pierwszym uruchomieniu. Żeby zacząć od zera, wystarczy go usunąć przy zatrzymanym serwerze.
 
 Pozostałe polecenia:
 
@@ -33,20 +35,45 @@ Pozostałe polecenia:
 | `npm run build` | Wersja produkcyjna. |
 | `npm start` | Uruchamia wersję produkcyjną po `build`. |
 | `npm run lint` | Sprawdza kod. |
-| `npm test` | Testy obliczeń: kwoty, VAT, daty i święta, rozliczenie zlecenia, NIP, demo. |
-| `npm --prefix apps/web run db:generate` | Tworzy migrację bazy po zmianie `apps/web/src/db/schema.ts`. |
+| `npm test` | Testy obliczeń: kwoty, VAT, daty i święta, rozliczenie zlecenia z robocizną i podwykonawcami, wypłaty, pakiety, NIP, wyceny AI, demo. |
+| `npm --prefix apps/web run db:generate -- --name opis-zmiany` | Tworzy migrację bazy po zmianie `apps/web/src/db/schema.ts`. Wygenerowany SQL warto przejrzeć: drizzle-kit przy przebudowie tabeli potrafi wstawić nazwy nowych kolumn jako tekst. |
+
+## Pakiety
+
+| Pakiet | Dla kogo | Co dochodzi |
+|---|---|---|
+| Solo | Pracujesz sam. | Zlecenia, klienci, kalendarz, wyceny z katalogu i AI, strona oferty z akceptacją, prace dodatkowe, wpłaty, koszty i wynik zlecenia. |
+| Zespół | Kilku pracowników na stawce godzinowej. | Pracownicy ze stawką, godziny przy zleceniach, zaliczki i wypłata na koniec miesiąca, robocizna w wyniku zlecenia. |
+| Firma | Ekipy i podwykonawcy. | Ekipy, podwykonawcy z umówionymi kwotami i płatnościami, kalendarz ekip, pracowników i podwykonawców. |
+
+Zakres pakietów jest w `apps/web/src/lib/plans.ts`. Pakiet wybiera się przy rejestracji i zmienia w ustawieniach (właściciel konta). Płatności jeszcze nie ma, więc zmiana jest darmowa i działa od razu. Po zmianie na mniejszy pakiet dane pracowników, ekip i podwykonawców zostają w bazie, tylko znikają z menu, a strony tych funkcji pokazują informację o pakiecie.
 
 ## Co umie panel
 
+- **Pulpit:** ile jest do zebrania od klientów, oferty czekające na decyzję, kto dziś jest na budowach, wpłaty z ostatnich 6 miesięcy (wykres z widokiem tabeli), nowe zapytania i zlecenia do rozliczenia, a w pakietach z pracownikami: ile zostało do wypłaty.
 - **Zlecenia:** lista ze statusami, nowe zlecenie z nowym albo istniejącym klientem, historia zmian.
 - **Wyceny:** pozycje z katalogu stawek albo własne, VAT 8% lub 23% z podpowiedzią, zaliczka, termin ważności. Oferta trafia do klienta jako link.
-- **Strona dla klienta:** oferta, akceptacja online z imieniem i godziną, prośba o rozpoczęcie prac przed upływem 14 dni, potwierdzanie prac dodatkowych, terminy i płatności. Działa bez logowania, przez link z losowym kluczem.
+- **Wyceny AI:** do 6 zdjęć (zmniejszanych w przeglądarce) i opis prac. AI proponuje pozycje z ilościami i cenami, z oznaczeniem, czy cena pochodzi z katalogu, czy jest szacunkowa, plus założenia i pytania do klienta. Do wyceny trafia tylko to, co zaznaczysz.
+- **Strona dla klienta:** oferta z kwotą i przyciskiem akceptacji na górze, akceptacja online z imieniem i godziną, prośba o rozpoczęcie prac przed upływem 14 dni, potwierdzanie prac dodatkowych, terminy i płatności. Działa bez logowania, przez link z losowym kluczem.
 - **Prace dodatkowe:** wycena dopisywana po akceptacji oferty, klient potwierdza ją u siebie.
-- **Plan i kalendarz:** terminy ekip, ostrzeżenie, gdy ekipa ma w tym czasie inne zlecenie, polskie święta.
-- **Rozliczenie:** wpłaty klienta, koszty, ile zostało do zapłaty i ile zostaje na zleceniu.
-- **Katalog stawek, ekipy, klienci i dane firmy.**
+- **Plan i kalendarz:** terminy dla właściciela, pracowników, ekip i podwykonawców (zależnie od pakietu), kilka osób naraz, ostrzeżenie, gdy ta sama osoba ma w tym czasie inne zlecenie, polskie święta. Klient widzi tylko daty.
+- **Pracownicy (Zespół, Firma):** stawka za godzinę, godziny przy zleceniach (stawka zapisana przy wpisie), zaliczki i wypłaty za miesiąc, „Wypłać resztę” jednym przyciskiem, lista płac z sumami.
+- **Podwykonawcy (Firma):** dane firmy, prace przy zleceniach z umówioną kwotą netto i płatnościami.
+- **Rozliczenie:** wpłaty klienta, koszty, robocizna z godzin, podwykonawcy (liczona większa z kwot: umówiona albo zapłacona), ile zostało do zapłaty i wynik zlecenia.
+- **Katalog stawek, ekipy, klienci, dane firmy i pakiet.**
 
 Na telefonie panel ma dolne menu. Można go dodać do ekranu głównego jak aplikację.
+
+## Wyceny AI
+
+Funkcja korzysta z API Anthropic (model Claude, domyślnie `claude-opus-5-5`). Włączony jest zapasowy model po stronie API (`fallbacks: "default"`): gdy filtr bezpieczeństwa modelu głównego odrzuci zapytanie, API powtarza je na modelu zalecanym przez Anthropic. Żeby włączyć wyceny AI, ustaw `ANTHROPIC_API_KEY` na serwerze.
+
+- Bez klucza lokalnie przycisk AI pokazuje wyraźnie opisany przykład bez AI (pozycje dobrane z katalogu po słowach z opisu). Na produkcji bez klucza pokazuje tylko informację, że funkcja jest wyłączona.
+- Każdy szkic to płatne zapytanie do API, rozliczane według cennika Anthropic. Zdjęcia zwiększają koszt. Inny model ustawisz zmienną `AI_QUOTE_MODEL`.
+- Do Anthropic trafiają zdjęcia, opis, podstawowe dane zlecenia (tytuł, rodzaj lokalu, metraż, uwagi) i katalog stawek. Program nie zapisuje zdjęć. Trzeba to opisać w polityce prywatności i w umowie powierzenia danych.
+- Prawdziwe zapytania do API nie były sprawdzane w tym repozytorium (nie było klucza). Sprawdzone są: przygotowanie zapytania, obróbka odpowiedzi (testy) i cały przepływ w przeglądarce w trybie przykładu.
+
+Kod: `apps/web/src/server/ai.ts` (wywołanie API i obsługa błędów), `apps/web/src/lib/ai-quote.ts` (schemat odpowiedzi, instrukcja dla modelu, poprawianie cen z katalogu), `apps/web/src/server/actions/ai.ts` (sprawdzanie zdjęć i uprawnień).
 
 ## Konfiguracja
 
@@ -57,41 +84,48 @@ Wzór jest w `apps/web/.env.example`. Lokalnie nic nie trzeba ustawiać.
 | `DATABASE_URL` | Adres bazy. Bez niej aplikacja używa pliku `.data/budowa.db`. Na produkcji baza Turso (libSQL). |
 | `DATABASE_AUTH_TOKEN` | Token do bazy Turso. |
 | `APP_URL` | Publiczny adres aplikacji, z którego powstają linki dla klientów. |
-| `BUDOWA_DEMO` | `1` pokazuje przycisk konta demo także w wersji produkcyjnej. |
+| `DEMO_LOGIN` | `1` pokazuje przycisk konta demo także w wersji produkcyjnej. |
 | `DB_AUTO_MIGRATE` | `0` wyłącza automatyczne migracje bazy przy pierwszym połączeniu. |
+| `ANTHROPIC_API_KEY` | Klucz do wycen AI. |
+| `AI_QUOTE_MODEL` | Opcjonalnie inny model do wycen AI. |
 
 ## Wdrożenie
 
-Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. Plik SQLite nie przetrwa na hostingu bez stałego dysku, dlatego na produkcji potrzebna jest baza Turso i zmienne `DATABASE_URL` oraz `DATABASE_AUTH_TOKEN`. Razem z aplikacją musi trafić na serwer folder `apps/web/drizzle` z migracjami.
+Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. Plik SQLite nie przetrwa na hostingu bez stałego dysku, dlatego na produkcji potrzebna jest baza Turso i zmienne `DATABASE_URL` oraz `DATABASE_AUTH_TOKEN`. Razem z aplikacją musi trafić na serwer folder `apps/web/drizzle` z migracjami. Wycena AI trwa dłużej niż zwykłe zapytanie (w kodzie limit to 120 sekund), więc limit czasu funkcji na hostingu powinien to wytrzymać.
 
 ## Przed udostępnieniem firmom
 
 1. Teksty prawne na stronie klienta, czyli akceptacja oferty, prawo odstąpienia i prośba o wcześniejsze rozpoczęcie prac, powinien sprawdzić prawnik.
 2. Brakuje resetu hasła i potwierdzania adresu e-mail. Do tego potrzebna jest wysyłka e-maili.
-3. Logowanie nie ma jeszcze limitu prób. Trzeba go dodać przed publicznym startem.
-4. Program nie wysyła sam SMS-ów ani e-maili. Link do oferty wysyła się przyciskami SMS, WhatsApp albo e-mail z telefonu lub komputera.
-5. Nie ma jeszcze faktur i KSeF, kont dla pracowników ani usuwania zleceń.
-6. Ustaw kopie zapasowe bazy.
+3. Logowanie nie ma jeszcze limitu prób. Trzeba go dodać przed publicznym startem. Wyceny AI też warto ograniczyć (liczba zapytań na firmę), bo każde kosztuje.
+4. Pakiety nie mają płatności ani limitów. Ceny i warunki trzeba ustalić, zanim pojawią się w programie.
+5. Program nie wysyła sam SMS-ów ani e-maili. Link do oferty wysyła się przyciskami SMS, WhatsApp albo e-mail z telefonu lub komputera.
+6. Nie ma jeszcze faktur i KSeF, kont dla pracowników, eksportu listy płac ani usuwania zleceń.
+7. Ustaw kopie zapasowe bazy.
 
 ## Przed publikacją strony
 
-1. Uzupełnij dane w `apps/web/src/content/site.ts`: telefon, e-mail, cenę abonamentu, czy cena jest netto czy brutto, czy opłata jest za firmę czy za użytkownika, dane firmy. Każde puste pole jest na stronie widoczne jako oznaczony chip, np. [CENA].
+1. Uzupełnij dane w `apps/web/src/content/site.ts`: telefon, e-mail, ceny trzech pakietów, czy ceny są netto czy brutto, czy opłata jest za firmę czy za użytkownika, dane firmy. Każde puste pole jest na stronie widoczne jako oznaczony chip, np. [CENA].
 2. Podłącz formularz kontaktowy: wpisz adres usługi przyjmującej zgłoszenia (np. Formspree) w `contactForm.endpoint`. Dopóki pole jest puste, formularz działa w trybie demonstracyjnym i mówi o tym wprost.
-3. Wpisz treść polityki prywatności w `apps/web/src/app/polityka-prywatnosci/page.tsx`.
-4. Sprawdź, czy opis funkcji na stronie zgadza się z tym, co program faktycznie umie w dniu publikacji.
+3. Wpisz treść polityki prywatności w `apps/web/src/app/polityka-prywatnosci/page.tsx`, razem z informacją o wycenach AI.
+4. Sprawdź, czy opis funkcji na stronie zgadza się z tym, co program faktycznie umie w dniu publikacji. Podglądy programu na stronie są rysowane w HTML na przykładowych danych (`apps/web/src/components/hero-preview.tsx` i `feature-shots.tsx`).
 
 ## Demo na stronie
 
-Interaktywne demo (wycena malowania, plan ekipy, rozliczenie) działa w całości w przeglądarce na przykładowych danych. Logika i testy są w `apps/web/src/components/demo/model.ts` i `model.test.ts`.
+Interaktywne demo (wycena malowania, plan ekipy, rozliczenie) działa w całości w przeglądarce na przykładowych danych i jest tak opisane. Logika i testy są w `apps/web/src/components/demo/model.ts` i `model.test.ts`.
 
 ## Gdzie co jest w kodzie
 
 | Ścieżka w `apps/web/src` | Zawartość |
 |---|---|
+| `app/page.tsx`, `components` | Strona główna: pierwszy ekran z wyceną AI, możliwości, demo, pakiety, pytania, kontakt. |
 | `app/panel` | Strony panelu firmy. |
 | `app/klient/[token]` | Strona zlecenia dla klienta. |
-| `app/(auth)` | Logowanie i rejestracja. |
-| `server/actions` | Zapis danych: formularze i przyciski. |
+| `app/(auth)` | Logowanie i rejestracja z wyborem pakietu. |
+| `components/panel` | Wspólne elementy panelu: karty, chipy, formularze, menu, wykres. |
+| `server/actions` | Zapis danych: formularze i przyciski. Funkcje spoza pakietu są blokowane także tutaj (`server/plan-guard.ts`). |
 | `server/queries.ts` | Odczyt danych, zawsze w obrębie jednej firmy. |
+| `server/ai.ts` | Wywołanie API do wycen AI. |
 | `db/schema.ts` | Tabele bazy danych. |
-| `lib` | Obliczenia bez bazy: kwoty, VAT, daty, święta, NIP. |
+| `lib` | Obliczenia bez bazy: kwoty, VAT, daty, święta, NIP, wypłaty, pakiety, wyceny AI. |
+| `content/brand.ts`, `content/site.ts` | Nazwa marki i dane strony do uzupełnienia. |

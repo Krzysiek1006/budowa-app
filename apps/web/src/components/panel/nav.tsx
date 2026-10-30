@@ -3,7 +3,19 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { LucideIcon } from "lucide-react";
-import { Calculator, CalendarDays, ClipboardList, Ellipsis, HardHat, LayoutDashboard, Settings, Users } from "lucide-react";
+import {
+  Building2,
+  Calculator,
+  CalendarDays,
+  ClipboardList,
+  Ellipsis,
+  HardHat,
+  LayoutDashboard,
+  Settings,
+  UserRound,
+  Users,
+} from "lucide-react";
+import type { PlanFeatures } from "@/lib/plans";
 
 interface NavItem {
   href: string;
@@ -12,15 +24,24 @@ interface NavItem {
   exact?: boolean;
   /** Inne ścieżki, przy których pozycja jest aktywna. */
   also?: string[];
+  feature?: keyof PlanFeatures;
 }
 
-const sidebarItems: NavItem[] = [
+const workItems: NavItem[] = [
   { href: "/panel", label: "Pulpit", icon: LayoutDashboard, exact: true },
   { href: "/panel/zlecenia", label: "Zlecenia", icon: ClipboardList },
   { href: "/panel/kalendarz", label: "Kalendarz", icon: CalendarDays },
   { href: "/panel/klienci", label: "Klienci", icon: Users },
+];
+
+export const teamItems: NavItem[] = [
+  { href: "/panel/pracownicy", label: "Pracownicy", icon: UserRound, feature: "workers" },
+  { href: "/panel/ekipy", label: "Ekipy", icon: HardHat, feature: "crews" },
+  { href: "/panel/podwykonawcy", label: "Podwykonawcy", icon: Building2, feature: "subcontractors" },
+];
+
+const companyItems: NavItem[] = [
   { href: "/panel/katalog", label: "Katalog stawek", icon: Calculator },
-  { href: "/panel/ekipy", label: "Ekipy", icon: HardHat },
   { href: "/panel/ustawienia", label: "Ustawienia", icon: Settings },
 ];
 
@@ -29,8 +50,15 @@ const bottomItems: NavItem[] = [
   { href: "/panel/zlecenia", label: "Zlecenia", icon: ClipboardList },
   { href: "/panel/kalendarz", label: "Kalendarz", icon: CalendarDays },
   { href: "/panel/klienci", label: "Klienci", icon: Users },
-  { href: "/panel/wiecej", label: "Więcej", icon: Ellipsis, also: ["/panel/katalog", "/panel/ekipy", "/panel/ustawienia"] },
+  {
+    href: "/panel/wiecej",
+    label: "Więcej",
+    icon: Ellipsis,
+    also: ["/panel/katalog", "/panel/ekipy", "/panel/ustawienia", "/panel/pracownicy", "/panel/podwykonawcy"],
+  },
 ];
+
+export const BASIC_FEATURES: PlanFeatures = { workers: false, crews: false, subcontractors: false };
 
 function isActive(item: NavItem, pathname: string | null) {
   if (!pathname) return false;
@@ -38,37 +66,60 @@ function isActive(item: NavItem, pathname: string | null) {
   return paths.some((path) => (item.exact ? pathname === path : pathname === path || pathname.startsWith(`${path}/`)));
 }
 
-/** Lista w bocznym pasku. `pathname` = null w wersji zastępczej (bez podświetlenia). */
-export function SidebarNav({ pathname }: { pathname: string | null }) {
+function SidebarLink({ item, pathname }: { item: NavItem; pathname: string | null }) {
+  const active = isActive(item, pathname);
+  const Icon = item.icon;
   return (
-    <nav aria-label="Panel" className="px-3 py-4">
+    <li>
+      <Link
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={`relative flex h-10 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium no-underline transition-colors ${
+          active ? "bg-surface text-ink shadow-sheet" : "text-ink-muted hover:bg-surface/70 hover:text-ink"
+        }`}
+      >
+        {active ? <span aria-hidden="true" className="absolute inset-y-2.5 -left-3 w-1 rounded-r-full bg-ink" /> : null}
+        <Icon aria-hidden="true" size={18} strokeWidth={1.75} />
+        {item.label}
+      </Link>
+    </li>
+  );
+}
+
+/** Menu w bocznym pasku. `pathname` = null w wersji zastępczej (bez podświetlenia). */
+export function SidebarNav({ pathname, features }: { pathname: string | null; features: PlanFeatures }) {
+  const team = teamItems.filter((item) => !item.feature || features[item.feature]);
+  return (
+    <nav aria-label="Panel" className="space-y-5">
       <ul className="space-y-0.5">
-        {sidebarItems.map((item) => {
-          const active = isActive(item, pathname);
-          const Icon = item.icon;
-          return (
-            <li key={item.href}>
-              <Link
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={`relative flex h-11 items-center gap-3 rounded-md px-3 text-sm font-medium no-underline transition-colors ${
-                  active ? "bg-muted text-ink" : "text-ink-muted hover:bg-muted hover:text-ink"
-                }`}
-              >
-                {active ? <span aria-hidden="true" className="absolute inset-y-2 left-0 w-1 rounded-full bg-accent" /> : null}
-                <Icon aria-hidden="true" size={18} strokeWidth={1.75} />
-                {item.label}
-              </Link>
-            </li>
-          );
-        })}
+        {workItems.map((item) => (
+          <SidebarLink key={item.href} item={item} pathname={pathname} />
+        ))}
       </ul>
+      {team.length ? (
+        <div>
+          <p className="mb-1.5 px-3 text-xs font-medium text-ink-muted">Zespół</p>
+          <ul className="space-y-0.5">
+            {team.map((item) => (
+              <SidebarLink key={item.href} item={item} pathname={pathname} />
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      <div>
+        <p className="mb-1.5 px-3 text-xs font-medium text-ink-muted">Firma</p>
+        <ul className="space-y-0.5">
+          {companyItems.map((item) => (
+            <SidebarLink key={item.href} item={item} pathname={pathname} />
+          ))}
+        </ul>
+      </div>
     </nav>
   );
 }
 
-export function ActiveSidebarNav() {
-  return <SidebarNav pathname={usePathname()} />;
+export function ActiveSidebarNav({ features }: { features: PlanFeatures }) {
+  return <SidebarNav pathname={usePathname()} features={features} />;
 }
 
 export function BottomNav({ pathname }: { pathname: string | null }) {
@@ -131,8 +182,8 @@ export function JobTabs({ jobId, pathname }: { jobId: string; pathname: string |
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-11 items-center border-b-2 px-3 text-sm font-semibold no-underline transition-colors ${
-                  active ? "border-accent text-ink" : "border-transparent text-ink-muted hover:text-ink"
+                className={`flex h-11 items-center border-b-2 px-3 text-[0.9375rem] font-semibold no-underline transition-colors ${
+                  active ? "border-ink text-ink" : "border-transparent text-ink-muted hover:text-ink"
                 }`}
               >
                 {tab.label}

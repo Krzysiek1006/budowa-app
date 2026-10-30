@@ -1,191 +1,73 @@
+import { Check, Sparkles } from "lucide-react";
+import { LogoMark } from "@/components/ui";
+
 /**
- * Statyczny podgląd programu na pierwszym ekranie (przykładowe dane).
- * Dla czytników ekranu to jeden obrazek z opisem.
+ * Pierwszy ekran: szkic wyceny z AI ze zdjęć i opisu, na przykładowych danych.
+ * Dla czytników ekranu to jeden obrazek z opisem. Pozycje pojawiają się po kolei, jak przy generowaniu.
  */
 
-type BlockTone = "progress" | "planned" | "highlight";
+type PriceSource = "katalog" | "szacunek";
 
-interface PlanBlock {
-  start: number; // kolumna dnia 1..5
-  span: number;
-  title: string;
-  place: string;
-  tone: BlockTone;
-}
-
-interface PlanRow {
-  team: string;
-  members: string;
-  blocks: PlanBlock[];
-}
-
-const days = ["Pon", "Wt", "Śr", "Czw", "Pt"];
-
-const rows: PlanRow[] = [
-  {
-    team: "Ekipa 1",
-    members: "Marek, Tomasz",
-    blocks: [
-      { start: 1, span: 2, title: "Gładzie", place: "ul. Leśna 3", tone: "progress" },
-      { start: 3, span: 3, title: "Malowanie mieszkania", place: "ul. Klonowa 7/12", tone: "highlight" },
-    ],
-  },
-  {
-    team: "Ekipa 2",
-    members: "Oleh, Paweł, Wiktor",
-    blocks: [{ start: 1, span: 5, title: "Łazienka: płytki", place: "ul. Polna 12", tone: "progress" }],
-  },
-  {
-    team: "Kamil",
-    members: "malowanie",
-    blocks: [{ start: 2, span: 2, title: "Pokój", place: "ul. Ogrodowa 9", tone: "planned" }],
-  },
-  {
-    team: "Adam",
-    members: "klimatyzacja",
-    blocks: [
-      { start: 1, span: 2, title: "Montaż klimatyzacji", place: "Rynek 5", tone: "progress" },
-      { start: 4, span: 1, title: "Serwis", place: "ul. Krótka 4", tone: "planned" },
-    ],
-  },
+const lines: { name: string; quantity: string; source: PriceSource; amount: string }[] = [
+  { name: "Skucie starych płytek ze ścian i podłogi", quantity: "24 m² × 45,00 zł", source: "katalog", amount: "1 080,00 zł" },
+  { name: "Układanie płytek 60×60 na ścianach", quantity: "19 m² × 140,00 zł", source: "katalog", amount: "2 660,00 zł" },
+  { name: "Układanie płytek na podłodze", quantity: "5 m² × 150,00 zł", source: "szacunek", amount: "750,00 zł" },
+  { name: "Montaż stelaża WC z miską", quantity: "1 szt. × 650,00 zł", source: "szacunek", amount: "650,00 zł" },
+  { name: "Wywóz gruzu", quantity: "ryczałt", source: "szacunek", amount: "400,00 zł" },
 ];
 
-type StatusTone = "dark" | "neutral" | "accent" | "outline";
-
-const jobs: { title: string; place: string; status: string; tone: StatusTone; amount: string }[] = [
-  { title: "Malowanie mieszkania", place: "ul. Klonowa 7/12", status: "Zaplanowane", tone: "neutral", amount: "5 907,60 zł" },
-  { title: "Łazienka: płytki", place: "ul. Polna 12", status: "W realizacji", tone: "dark", amount: "18 450,00 zł" },
-  { title: "Montaż klimatyzacji", place: "Rynek 5", status: "Do rozliczenia", tone: "accent", amount: "6 300,00 zł" },
-  { title: "Czyszczenie kostki", place: "ul. Sadowa 2", status: "Oferta wysłana", tone: "outline", amount: "1 480,00 zł" },
-];
-
-const statusClasses: Record<StatusTone, string> = {
-  dark: "bg-ink text-page",
-  neutral: "bg-muted text-ink",
-  accent: "bg-accent-soft text-ink ring-1 ring-accent/60",
-  outline: "bg-surface text-ink ring-1 ring-line-strong",
+const sourceBadge: Record<PriceSource, { label: string; className: string }> = {
+  katalog: { label: "cena z katalogu", className: "bg-success-soft text-success" },
+  szacunek: { label: "cena szacunkowa", className: "bg-warning-soft text-warning" },
 };
 
-const blockClasses: Record<BlockTone, string> = {
-  progress: "bg-surface border-line border-l-ink",
-  planned: "bg-surface border-line border-l-line-strong",
-  highlight: "bg-accent-soft border-accent/70 border-l-accent",
-};
-
-function Status({ tone, children }: { tone: StatusTone; children: string }) {
+/** Ściana z popękanymi płytkami nad wanną. */
+function PhotoWall() {
   return (
-    <span className={`inline-flex items-center rounded-sm px-1.5 py-0.5 text-xs font-medium whitespace-nowrap ${statusClasses[tone]}`}>
-      {children}
-    </span>
+    <svg viewBox="0 0 160 120" className="block h-full w-full" aria-hidden="true">
+      <rect width="160" height="120" fill="#c3cdd7" />
+      <g stroke="#e4e9ee" strokeWidth="1.2">
+        {[16, 32, 48, 64].map((y) => (
+          <path key={`h${y}`} d={`M0 ${y}H160`} />
+        ))}
+        {[16, 32, 48, 64, 80, 96, 112, 128, 144].map((x) => (
+          <path key={`v${x}`} d={`M${x} 0V80`} />
+        ))}
+      </g>
+      <rect x="96.6" y="32.6" width="14.8" height="14.8" fill="#97a3af" />
+      <path d="M40 2l5 11-4 9 6 13-3 8" stroke="#6f7b88" strokeWidth="1.2" fill="none" />
+      <rect x="0" y="84" width="160" height="36" fill="#f3f5f7" />
+      <rect x="-4" y="78" width="168" height="9" rx="4.5" fill="#ffffff" stroke="#d6dce2" />
+      <path d="M131 54v14M125 54h12" stroke="#7d8894" strokeWidth="3" strokeLinecap="round" />
+    </svg>
   );
 }
 
-function DesktopPreview() {
+/** Podłoga i stary kompakt WC. */
+function PhotoFloor() {
   return (
-    <div className="hidden overflow-hidden rounded-lg border border-line bg-surface shadow-window md:block">
-      <div className="flex h-12 items-center gap-5 border-b border-line px-4">
-        <span className="wordmark text-sm">BUDOWA</span>
-        <span className="flex gap-1 text-sm text-ink-muted">
-          <span className="rounded-sm bg-muted px-2 py-1 font-semibold text-ink">Plan pracy</span>
-          <span className="px-2 py-1">Zlecenia</span>
-          <span className="px-2 py-1">Wyceny</span>
-          <span className="px-2 py-1">Koszty</span>
-        </span>
-        <span className="ml-auto text-xs text-ink-muted">Ten tydzień</span>
-      </div>
-
-      <div className="px-4 pt-3 pb-4">
-        <div className="grid grid-cols-[8.5rem_repeat(5,minmax(0,1fr))] text-xs text-ink-muted">
-          <span />
-          {days.map((day) => (
-            <span key={day} className="px-1 pb-2 font-semibold">
-              {day}
-            </span>
-          ))}
-        </div>
-        <div className="divide-y divide-line border-y border-line">
-          {rows.map((row) => (
-            <div key={row.team} className="grid grid-cols-[8.5rem_repeat(5,minmax(0,1fr))] items-stretch py-1.5">
-              <div className="pr-2">
-                <p className="text-sm font-semibold leading-5">{row.team}</p>
-                <p className="truncate text-xs text-ink-muted">{row.members}</p>
-              </div>
-              {row.blocks.map((block) => (
-                <div
-                  key={block.title + block.start}
-                  style={{ gridColumn: `${block.start + 1} / span ${block.span}`, gridRow: 1 }}
-                  className={`mx-0.5 min-w-0 rounded-sm border border-l-[3px] px-2 py-1 ${blockClasses[block.tone]}`}
-                >
-                  <p className="truncate text-xs font-semibold text-ink">{block.title}</p>
-                  <p className="truncate text-xs text-ink-muted">{block.place}</p>
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-
-        <div className="mt-4 flex items-baseline justify-between">
-          <p className="text-sm font-semibold">Zlecenia</p>
-          <p className="text-xs text-ink-muted">4 aktywne</p>
-        </div>
-        <ul className="mt-2 divide-y divide-line rounded-md border border-line">
-          {jobs.map((job) => (
-            <li key={job.title} className="grid grid-cols-[minmax(0,1fr)_auto_7rem] items-center gap-3 px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{job.title}</p>
-                <p className="truncate text-xs text-ink-muted">{job.place}</p>
-              </div>
-              <Status tone={job.tone}>{job.status}</Status>
-              <p className="text-right text-sm font-semibold tabular-nums">{job.amount}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
-  );
-}
-
-const today = [
-  { team: "Ekipa 1", job: "Gładzie", place: "ul. Leśna 3", time: "7:30" },
-  { team: "Ekipa 2", job: "Łazienka: płytki", place: "ul. Polna 12", time: "8:00" },
-  { team: "Kamil", job: "Pokój", place: "ul. Ogrodowa 9", time: "8:00" },
-];
-
-function MobilePreview() {
-  return (
-    <div className="mx-auto max-w-sm overflow-hidden rounded-lg border border-line bg-surface shadow-window md:hidden">
-      <div className="flex h-11 items-center justify-between border-b border-line px-4">
-        <span className="wordmark text-sm">BUDOWA</span>
-        <span className="text-xs text-ink-muted">Wtorek</span>
-      </div>
-      <div className="p-4">
-        <p className="text-sm font-semibold">Dziś na budowach</p>
-        <ul className="mt-2 space-y-2">
-          {today.map((item) => (
-            <li key={item.team} className="rounded-sm border border-line border-l-[3px] border-l-ink px-3 py-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold">{item.team}</p>
-                <p className="text-xs text-ink-muted tabular-nums">od {item.time}</p>
-              </div>
-              <p className="text-sm">{item.job}</p>
-              <p className="text-xs text-ink-muted">{item.place}</p>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-4 text-sm font-semibold">Zlecenia</p>
-        <ul className="mt-2 divide-y divide-line rounded-md border border-line">
-          {jobs.slice(0, 3).map((job) => (
-            <li key={job.title} className="flex items-center justify-between gap-3 px-3 py-2">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{job.title}</p>
-                <Status tone={job.tone}>{job.status}</Status>
-              </div>
-              <p className="text-sm font-semibold whitespace-nowrap tabular-nums">{job.amount}</p>
-            </li>
-          ))}
-        </ul>
-      </div>
-    </div>
+    <svg viewBox="0 0 160 120" className="block h-full w-full" aria-hidden="true">
+      <rect width="160" height="74" fill="#dde3e9" />
+      <g stroke="#eef2f5" strokeWidth="1.2">
+        {[18, 36, 54].map((y) => (
+          <path key={`h${y}`} d={`M0 ${y}H160`} />
+        ))}
+        {[20, 40, 60, 80, 100, 120, 140].map((x) => (
+          <path key={`v${x}`} d={`M${x} 0V74`} />
+        ))}
+      </g>
+      <path d="M0 74H160V120H0Z" fill="#aab5c0" />
+      <g stroke="#c6cfd8" strokeWidth="1.2">
+        {[0, 32, 64, 96, 128, 160].map((x) => (
+          <path key={`p${x}`} d={`M${x} 74L${80 + (x - 80) * 2} 120`} />
+        ))}
+        <path d="M0 88H160M0 104H160" />
+      </g>
+      <rect x="64" y="34" width="32" height="24" rx="3" fill="#ffffff" stroke="#d2d9e0" />
+      <path d="M58 60h44v4c0 12-9 20-22 20s-22-8-22-20z" fill="#ffffff" stroke="#d2d9e0" />
+      <path d="M72 83h16l-2 11H74z" fill="#ffffff" stroke="#d2d9e0" />
+      <path d="M96 46h22V30" stroke="#8a94a1" strokeWidth="3" fill="none" strokeLinecap="round" />
+    </svg>
   );
 }
 
@@ -194,12 +76,88 @@ export function HeroPreview() {
     <figure className="m-0 min-w-0">
       <div
         role="img"
-        aria-label="Podgląd programu: plan pracy czterech ekip na bieżący tydzień i lista zleceń ze statusami i kwotami. Przykładowe dane."
+        aria-label="Przykład: szkic wyceny remontu łazienki przygotowany przez AI z dwóch zdjęć i krótkiego opisu. Pięć pozycji, razem 5 540 zł netto. Dwie ceny pochodzą z katalogu stawek, trzy są szacunkowe."
+        className="overflow-hidden rounded-xl bg-surface shadow-window"
       >
-        <DesktopPreview />
-        <MobilePreview />
+        <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+          <LogoMark className="size-6 shrink-0" />
+          <p className="min-w-0 truncate text-sm">
+            <span className="font-semibold">Wycena</span>
+            <span className="text-ink-muted">, Łazienka, ul. Polna 12</span>
+          </p>
+          <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-ink">
+            <Sparkles aria-hidden="true" size={13} strokeWidth={2} />
+            Szkic z AI
+          </span>
+        </div>
+
+        <div className="grid sm:grid-cols-[12.5rem_minmax(0,1fr)]">
+          <div className="space-y-4 border-b border-line bg-page/60 p-4 sm:border-r sm:border-b-0">
+            <div>
+              <p className="text-xs font-semibold text-ink-muted">Zdjęcia z oględzin</p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <div className="aspect-[4/3] overflow-hidden rounded-sm ring-1 ring-line">
+                  <PhotoWall />
+                </div>
+                <div className="aspect-[4/3] overflow-hidden rounded-sm ring-1 ring-line">
+                  <PhotoFloor />
+                </div>
+              </div>
+            </div>
+            <div>
+              <p className="text-xs font-semibold text-ink-muted">Opis</p>
+              <p className="mt-2 rounded-sm border border-line bg-surface p-2.5 text-sm leading-snug">
+                Łazienka ok. 5 m². Skuć stare płytki ze ścian i podłogi, nowe płytki 60×60. WC podwieszane zamiast kompaktu.
+              </p>
+            </div>
+          </div>
+
+          <div className="min-w-0 p-4">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-sm font-semibold">Proponowane pozycje</p>
+              <p className="text-xs text-ink-muted">wszystkie zaznaczone</p>
+            </div>
+            <ul className="mt-2 divide-y divide-line border-y border-line">
+              {lines.map((line, index) => (
+                <li
+                  key={line.name}
+                  className="flex animate-fade-in gap-3 py-2.5 [animation-fill-mode:both] motion-reduce:animate-none"
+                  style={{ animationDelay: `${250 + index * 180}ms` }}
+                >
+                  <span className="mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-xs bg-ink text-white">
+                    <Check aria-hidden="true" size={12} strokeWidth={3} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm leading-snug font-medium">{line.name}</span>
+                    <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                      <span className="whitespace-nowrap">{line.quantity}</span>
+                      <span className={`rounded-full px-2 py-px font-semibold ${sourceBadge[line.source].className}`}>
+                        {sourceBadge[line.source].label}
+                      </span>
+                    </span>
+                  </span>
+                  <span className="text-sm font-semibold whitespace-nowrap tabular-nums">{line.amount}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 rounded-sm bg-info-soft px-3 py-2 text-xs text-ink">
+              <span className="font-semibold">Do ustalenia z klientem:</span> kto kupuje płytki i klej?
+            </p>
+            <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="text-xs text-ink-muted">Razem netto</p>
+                <p className="figure text-2xl leading-none">5 540,00 zł</p>
+              </div>
+              <span className="inline-flex h-9 items-center rounded-md bg-ink px-3 text-sm font-semibold text-white">
+                Dodaj zaznaczone do wyceny
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
-      <figcaption className="mt-3 text-xs text-ink-muted">Podgląd programu na przykładowych danych.</figcaption>
+      <figcaption className="mt-3 text-xs text-ink-muted">
+        Przykład na przykładowych danych. Każdą pozycję szkicu sprawdzasz i poprawiasz, zanim trafi do oferty.
+      </figcaption>
     </figure>
   );
 }

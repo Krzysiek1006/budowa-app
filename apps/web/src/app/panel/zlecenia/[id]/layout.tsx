@@ -6,17 +6,18 @@ import { ActiveJobTabs } from "@/components/panel/nav";
 import { PageHeader, SkeletonBlock } from "@/components/panel/primitives";
 import { getCurrentUser, requireUser } from "@/server/auth";
 import { getJob } from "@/server/queries";
+import { brand } from "@/content/brand";
 import { StatusSelect } from "./status-select";
 
 type Params = Promise<{ id: string }>;
 
-/** Tytuł karty: „Malowanie mieszkania · BUDOWA”, a w zakładkach „Wycena · Malowanie mieszkania · BUDOWA”. */
+/** Tytuł karty: „Malowanie mieszkania · Ekipo”, a w zakładkach „Wycena · Malowanie mieszkania · Ekipo”. */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
   const user = await getCurrentUser();
   const job = user ? await getJob(user.company.id, id) : null;
   if (!job) return {};
-  return { title: { default: job.title, template: `%s · ${job.title} · BUDOWA` } };
+  return { title: { default: job.title, template: `%s · ${job.title} · ${brand.name}` } };
 }
 
 export default function JobLayout({ children, params }: { children: ReactNode; params: Params }) {
@@ -53,7 +54,7 @@ async function JobHeader({ params }: { params: Params }) {
           <Link href={`/panel/klienci/${job.client.id}`} className="font-medium text-ink underline">
             {job.client.name}
           </Link>
-          {job.address ? <span> · {job.address}</span> : null}
+          {job.address ? <span>, {job.address}</span> : null}
         </>
       }
       actions={<StatusSelect jobId={job.id} status={job.status} />}

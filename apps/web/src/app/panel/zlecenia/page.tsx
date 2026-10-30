@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { Plus } from "lucide-react";
-import { EmptyState, JobStatusChip, LoadingList, Money, PageHeader } from "@/components/panel/primitives";
+import { EmptyState, JobStatusChip, LoadingList, Money, PageHeader, PaidBar } from "@/components/panel/primitives";
 import { buttonClasses } from "@/components/ui";
 import { formatDayShort } from "@/lib/dates";
 import { JOB_STATUSES, jobStatusLabel, type JobStatus } from "@/lib/labels";
@@ -92,7 +92,7 @@ async function JobsList({ searchParams }: { searchParams: SearchParams }) {
                     </span>
                   </span>
                   <span className="block truncate text-sm text-ink-muted">
-                    {[job.client.name, job.address].filter(Boolean).join(" · ")}
+                    {[job.client.name, job.address].filter(Boolean).join(", ")}
                   </span>
                   {next ? (
                     <span className="mt-0.5 block text-xs text-ink-muted">
@@ -107,10 +107,17 @@ async function JobsList({ searchParams }: { searchParams: SearchParams }) {
                 <span className="flex items-baseline justify-between gap-3 text-sm sm:block sm:text-right">
                   {value ? (
                     <>
-                      <Money cents={value} className="font-semibold text-ink" />
-                      {job.financials.remainingCents > 0 && job.financials.paidCents > 0 ? (
+                      <Money cents={value} className="font-semibold text-ink tabular-nums" />
+                      {job.financials.paidCents > 0 ? (
                         <span className="block text-xs text-ink-muted">
-                          zostało <Money cents={job.financials.remainingCents} />
+                          {job.financials.remainingCents > 0 ? (
+                            <>
+                              zostało <Money cents={job.financials.remainingCents} />
+                            </>
+                          ) : (
+                            "zapłacone"
+                          )}
+                          <PaidBar paidCents={job.financials.paidCents} totalCents={value} className="mt-1 hidden sm:block" />
                         </span>
                       ) : null}
                     </>
@@ -135,11 +142,11 @@ function FilterChip({ href, active, label, count }: { href: string; active: bool
         href={href}
         aria-current={active ? "page" : undefined}
         className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium no-underline transition-colors ${
-          active ? "border-ink bg-ink text-page" : "border-line-strong bg-surface text-ink hover:bg-muted"
+          active ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:border-line-strong/60"
         }`}
       >
         {label}
-        <span className={`tabular-nums ${active ? "text-page/80" : "text-ink-muted"}`}>{count}</span>
+        <span className={`tabular-nums ${active ? "text-white/75" : "text-ink-muted"}`}>{count}</span>
       </Link>
     </li>
   );

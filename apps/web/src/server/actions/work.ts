@@ -1,25 +1,25 @@
 "use server";
 
-import { and, eq, gte, lte, ne } from "drizzle-orm";
+import { and, eq, gte, isNull, lte, ne, type SQL } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { assignments, costs, crews, payments } from "@/db/schema";
+import { assignments, costs, crews, payments, subcontractors, workers } from "@/db/schema";
 import { formatDateRange, formatDayShort, workingDays, workingDaysLabel } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { COST_CATEGORIES, costCategoryLabel, PAYMENT_KINDS, PAYMENT_METHODS, paymentKindLabel, paymentMethodLabel } from "@/lib/labels";
 import { formatPLN } from "@/lib/money";
-import { requireUser } from "@/server/auth";
+import { planFeatures } from "@/lib/plans";
+import { requireUser, type CurrentUser } from "@/server/auth";
 import { newId } from "@/server/ids";
 import { logEvent, ownJobOr404, touchJob } from "@/server/job-access";
 import { isoDate, money, optionalText, parseForm, text } from "@/server/validation";
 
-// ---------- Terminy ekip ----------
+// ---------- Terminy prac ----------
 
 const assignmentSchema = z
   .object({
     jobId: z.string().min(1),
-    crewId: z.string().min(1, "Wybierz ekipę."),
     startDate: isoDate("Wybierz dzień rozpoczęcia."),
     endDate: isoDate("Wybierz dzień zakończenia."),
     note: optionalText(500),
@@ -29,45 +29,112 @@ const assignmentSchema = z
     message: "Koniec nie może być przed początkiem.",
   });
 
+type Assignee = { kind: "crew" | "worker" | "sub"; id: string; name: string };
+
+/**
+ * Kto pracuje: pola „assignee” w formie „crew:ID”, „worker:ID” albo „sub:ID”.
+ * Pusta lista oznacza właściciela. Zwraca null, gdy coś jest spoza firmy albo spoza pakietu.
+ */
+async function resolveAssignees(user: CurrentUser, values: string[]): Promise<Assignee[] | null> {
+  const features = planFeatures(user.company.plan);
+  const companyId = user.company.id;
+  const db = await getDb();
+  const resolved: Assignee[] = [];
+  for (const value of new Set(values.filter(Boolean))) {
+    const [kind, id] = value.split(":");
+    let row: { id: string; name: string } | undefined;
+    if (kind === "crew" && features.crews) {
+      [row] = await db
+        .select({ id: crews.id, name: crews.name })
+        .from(crews)
+        .where(and(eq(crews.id, id), eq(crews.companyId, companyId)))
+        .limit(1);
+    } else if (kind === "worker" && features.workers) {
+      [row] = await db
+        .select({ id: workers.id, name: workers.name })
+        .from(workers)
+        .where(and(eq(workers.id, id), eq(workers.companyId, companyId), eq(workers.active, true)))
+        .limit(1);
+    } else if (kind === "sub" && features.subcontractors) {
+      [row] = await db
+        .select({ id: subcontractors.id, name: subcontractors.name })
+        .from(subcontractors)
+        .where(and(eq(subcontractors.id, id), eq(subcontractors.companyId, companyId)))
+        .limit(1);
+    }
+    if (!row) return null;
+    resolved.push({ kind: kind as Assignee["kind"], id: row.id, name: row.name });
+  }
+  return resolved;
+}
+
+function assigneeColumn(kind: Assignee["kind"]) {
+  if (kind === "crew") return assignments.crewId;
+  if (kind === "worker") return assignments.workerId;
+  return assignments.subcontractorId;
+}
+
 export async function addAssignment(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   const parsed = parseForm(assignmentSchema, formData);
   if (!parsed.success) return parsed.state;
-  const { jobId, crewId, startDate, endDate, note } = parsed.data;
+  const { jobId, startDate, endDate, note } = parsed.data;
   const companyId = user.company.id;
   await ownJobOr404(companyId, jobId);
+  const people = await resolveAssignees(user, formData.getAll("assignee").map(String));
+  if (!people) return { ok: false, errors: { assignee: "Wybierz osoby z listy." } };
+
   const db = await getDb();
-  const [crew] = await db
-    .select()
-    .from(crews)
-    .where(and(eq(crews.id, crewId), eq(crews.companyId, companyId)))
-    .limit(1);
-  if (!crew) return { ok: false, errors: { crewId: "Wybierz ekipę z listy." } };
+  const overlapsWith = (personFilter: SQL | undefined) =>
+    db.query.assignments.findMany({
+      where: and(
+        eq(assignments.companyId, companyId),
+        personFilter,
+        ne(assignments.jobId, jobId),
+        lte(assignments.startDate, endDate),
+        gte(assignments.endDate, startDate),
+      ),
+      with: { job: { columns: { title: true } } },
+    });
+  const describe = (list: Awaited<ReturnType<typeof overlapsWith>>) =>
+    list.map((a) => `${a.job.title} (${formatDayShort(a.startDate)}–${formatDayShort(a.endDate)})`).join(", ");
 
-  const overlapping = await db.query.assignments.findMany({
-    where: and(
-      eq(assignments.companyId, companyId),
-      eq(assignments.crewId, crewId),
-      ne(assignments.jobId, jobId),
-      lte(assignments.startDate, endDate),
-      gte(assignments.endDate, startDate),
-    ),
-    with: { job: { columns: { title: true } } },
-  });
+  const warnings: string[] = [];
+  if (people.length) {
+    for (const person of people) {
+      const overlapping = await overlapsWith(eq(assigneeColumn(person.kind), person.id));
+      if (overlapping.length) warnings.push(`${person.name} ma w tym czasie też: ${describe(overlapping)}.`);
+    }
+  } else {
+    const overlapping = await overlapsWith(
+      and(isNull(assignments.crewId), isNull(assignments.workerId), isNull(assignments.subcontractorId)),
+    );
+    if (overlapping.length) warnings.push(`Masz w tym czasie też: ${describe(overlapping)}.`);
+  }
 
-  await db.insert(assignments).values({ id: newId(), companyId, jobId, crewId, startDate, endDate, note });
-  await logEvent(companyId, jobId, `Zaplanowano prace: ${crew.name}, ${formatDateRange(startDate, endDate)}.`, true);
+  await db.insert(assignments).values(
+    (people.length ? people : [null]).map((person) => ({
+      id: newId(),
+      companyId,
+      jobId,
+      crewId: person?.kind === "crew" ? person.id : null,
+      workerId: person?.kind === "worker" ? person.id : null,
+      subcontractorId: person?.kind === "sub" ? person.id : null,
+      startDate,
+      endDate,
+      note,
+    })),
+  );
+  // Klient widzi termin, ale nie nazwiska pracowników ani nazwy podwykonawców.
+  await logEvent(companyId, jobId, `Zaplanowano prace: ${formatDateRange(startDate, endDate)}.`, true);
   refresh();
 
+  const who = people.length ? people.map((person) => person.name).join(", ") : "Ty";
   return {
     ok: true,
-    message: `Zaplanowano: ${crew.name}, ${formatDateRange(startDate, endDate)} (${workingDaysLabel(workingDays(startDate, endDate))}).`,
+    message: `Zaplanowano: ${who}, ${formatDateRange(startDate, endDate)} (${workingDaysLabel(workingDays(startDate, endDate))}).`,
     resetKey: newId(),
-    warning: overlapping.length
-      ? `${crew.name} ma w tym czasie też: ${overlapping
-          .map((a) => `${a.job.title} (${formatDayShort(a.startDate)}–${formatDayShort(a.endDate)})`)
-          .join(", ")}.`
-      : undefined,
+    warning: warnings.length ? warnings.join(" ") : undefined,
   };
 }
 

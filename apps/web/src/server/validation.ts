@@ -4,6 +4,7 @@ import { isISODate } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { parseMoneyToCents, parseQuantityToMilli } from "@/lib/money";
 import { normalizeNip } from "@/lib/nip";
+import { isMonth, parseHoursToMinutes } from "@/lib/payroll";
 
 export const text = (message: string, max = 200) =>
   z.string().trim().min(1, message).max(max, `Najwyżej ${max} znaków.`);
@@ -65,6 +66,25 @@ export const optionalNip = z.string().transform((value, ctx) => {
 });
 
 export const isoDate = (message = "Wybierz datę.") => z.string().refine(isISODate, message);
+
+/** Godziny pracy: „8”, „7,5”, „7:30” → minuty. */
+export const hours = z.string().transform((value, ctx) => {
+  const minutes = parseHoursToMinutes(value);
+  if (minutes === null) {
+    ctx.addIssue({ code: "custom", message: "Wpisz godziny, np. 8 albo 7,5." });
+    return z.NEVER;
+  }
+  return minutes;
+});
+
+/** Miesiąc „RRRR-MM”. */
+export const monthField = z.string().refine(isMonth, "Wybierz miesiąc.");
+
+/** Pole wyboru, w którym pusta wartość oznacza „brak”. */
+export const optionalId = z
+  .string()
+  .optional()
+  .transform((value) => (value ? value : null));
 
 export const checkbox = z
   .string()

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Wordmark } from "@/components/ui";
+import { brand } from "@/content/brand";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
@@ -10,9 +11,9 @@ export const metadata: Metadata = {
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
-      <header className="border-b border-line">
+      <header>
         <div className="mx-auto flex h-16 w-full max-w-5xl items-center justify-between px-4 sm:px-6">
-          <Link href="/" className="text-ink no-underline" aria-label="BUDOWA, strona główna">
+          <Link href="/" className="text-ink no-underline" aria-label={`${brand.name}, strona główna`}>
             <Wordmark />
           </Link>
           <Link href="/" className="text-sm font-medium text-ink underline">
@@ -20,9 +21,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
           </Link>
         </div>
       </header>
-      <main className="flex flex-1 items-start justify-center px-4 py-10 sm:py-16">
-        <div className="w-full max-w-md">{children}</div>
-      </main>
+      <main className="flex flex-1 items-start justify-center px-4 pt-6 pb-16 sm:pt-12">{children}</main>
     </div>
   );
 }

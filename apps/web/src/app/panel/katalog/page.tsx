@@ -12,7 +12,7 @@ export default function CatalogPage() {
     <div className="space-y-6">
       <PageHeader
         title="Katalog stawek"
-        description="Twoje ceny netto za jednostkę. Z katalogu dodajesz pozycje do wycen, a w wycenie możesz je jeszcze zmienić."
+        description="Twoje ceny netto za jednostkę. Z katalogu dodajesz pozycje do wycen, a w wycenie możesz je jeszcze zmienić. Szkic wyceny z AI bierze cenę z katalogu, gdy znajdzie pasującą pozycję."
       />
       <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <Suspense fallback={<LoadingList rows={6} />}>

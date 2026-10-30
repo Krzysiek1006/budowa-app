@@ -115,3 +115,27 @@ export function parseMoneyToCents(raw: string): number | null {
 export function parseQuantityToMilli(raw: string): number | null {
   return parseScaled(raw, 1000);
 }
+
+/**
+ * Krótki zapis do osi wykresu i małych kafelków: 0, 800, 4,5 tys., 12 tys., 1,2 mln.
+ * Kwota w groszach, wynik bez „zł”.
+ */
+export function formatCompact(cents: number): string {
+  const zloty = Math.round(cents / 100);
+  const abs = Math.abs(zloty);
+  const sign = zloty < 0 ? "−" : "";
+  const short = (value: number) => String(Math.round(value * 10) / 10).replace(".", ",");
+  if (abs >= 1_000_000) return `${sign}${short(abs / 1_000_000)} mln`;
+  if (abs >= 1_000) return `${sign}${short(abs / 1_000)} tys.`;
+  return `${sign}${abs}`;
+}
+
+/** „Ładna” górna granica osi: 1, 2, 2,5 albo 5 razy potęga dziesięciu, w groszach. */
+export function niceCeiling(cents: number): number {
+  if (cents <= 0) return 100_000;
+  const exponent = 10 ** Math.floor(Math.log10(cents));
+  for (const step of [1, 2, 2.5, 5, 10]) {
+    if (cents <= step * exponent) return step * exponent;
+  }
+  return 10 * exponent;
+}

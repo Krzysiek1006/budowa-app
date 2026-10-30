@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Send, Trash2 } from "lucide-react";
+import { FilePlus2, Send, Trash2 } from "lucide-react";
 import { ActionButton } from "@/components/panel/action-button";
 import { Card, ChangeOrderStatusChip, EmptyState, LoadingList, Money } from "@/components/panel/primitives";
 import { ShareLink } from "@/components/panel/share-link";
@@ -71,8 +71,7 @@ async function ChangeOrders({ params }: { params: Params }) {
                     <p className="text-sm">
                       <Money cents={order.amountCents} className="font-semibold" /> netto
                       <span className="text-ink-muted">
-                        {" "}
-                        · <Money cents={gross} /> z {vatLabel[vatRate]}
+                        , <Money cents={gross} /> z {vatLabel[vatRate]}
                       </span>
                     </p>
                     <div className="flex flex-wrap items-center gap-2">
@@ -109,7 +108,7 @@ async function ChangeOrders({ params }: { params: Params }) {
             })}
           </ul>
         ) : (
-          <EmptyState title="Brak prac dodatkowych.">
+          <EmptyState icon={<FilePlus2 size={20} strokeWidth={1.75} aria-hidden="true" />} title="Brak prac dodatkowych.">
             Gdy klient poprosi o coś spoza oferty, zapisz to tutaj z ceną i daj mu do potwierdzenia, zanim zaczniesz.
           </EmptyState>
         )}

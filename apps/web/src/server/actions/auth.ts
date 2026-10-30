@@ -14,6 +14,7 @@ import {
   verifyAgainstDummy,
   verifyPassword,
 } from "@/server/auth";
+import { PLANS } from "@/lib/plans";
 import { newId } from "@/server/ids";
 import { addSampleData, addStarterPriceList } from "@/server/sample-data";
 import { checkbox, email, parseForm, text } from "@/server/validation";
@@ -31,18 +32,19 @@ const registerSchema = z.object({
   name: text("Wpisz swoje imię."),
   email,
   password: z.string().min(8, "Hasło musi mieć co najmniej 8 znaków.").max(200),
+  plan: z.enum(PLANS, { message: "Wybierz pakiet." }),
   sampleData: checkbox,
 });
 
 export async function register(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(registerSchema, formData);
   if (!parsed.success) return parsed.state;
-  const { companyName, name, email: address, password, sampleData } = parsed.data;
+  const { companyName, name, email: address, password, plan, sampleData } = parsed.data;
 
   const accountExists: FormState = {
     ok: false,
     errors: { email: "Konto z tym adresem już istnieje. Zaloguj się." },
-    values: { companyName, name, email: address, sampleData: sampleData ? "on" : "" },
+    values: { companyName, name, email: address, plan, sampleData: sampleData ? "on" : "" },
   };
   const db = await getDb();
   const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1);
@@ -54,7 +56,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
   try {
     // Firma i właściciel razem albo wcale: przy dwóch rejestracjach naraz nie zostaje firma bez konta.
     await db.transaction(async (tx) => {
-      await tx.insert(companies).values({ id: companyId, name: companyName, email: address });
+      await tx.insert(companies).values({ id: companyId, name: companyName, email: address, plan });
       await tx.insert(users).values({ id: userId, companyId, email: address, name, role: "owner", passwordHash });
     });
   } catch (error) {
@@ -62,7 +64,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     throw error;
   }
   await addStarterPriceList(companyId);
-  if (sampleData) await addSampleData(companyId);
+  if (sampleData) await addSampleData(companyId, plan);
 
   await startSession(userId);
   redirect("/panel");
@@ -98,9 +100,9 @@ export async function logout() {
   redirect("/logowanie");
 }
 
-const DEMO_EMAIL = "demo@budowa.local";
+const DEMO_EMAIL = "demo@ekipo.local";
 
-/** Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z BUDOWA_DEMO=1. */
+/** Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z DEMO_LOGIN=1. */
 export async function demoLogin() {
   if (!demoLoginEnabled()) redirect("/logowanie");
   const db = await getDb();
@@ -114,6 +116,7 @@ export async function demoLogin() {
       phone: "600 000 000",
       email: DEMO_EMAIL,
       address: "ul. Przykładowa 1, Wrocław",
+      plan: "firma",
     });
     await db.insert(users).values({
       id: user.id,
@@ -125,7 +128,7 @@ export async function demoLogin() {
       passwordHash: await hashPassword(newId() + newId()),
     });
     await addStarterPriceList(companyId);
-    await addSampleData(companyId);
+    await addSampleData(companyId, "firma");
   }
   await startSession(user.id);
   redirect("/panel");

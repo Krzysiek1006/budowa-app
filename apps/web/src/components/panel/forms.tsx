@@ -9,7 +9,7 @@ import type { FormState } from "@/lib/form-state";
 /** Pola formularzy panelu: etykieta nad polem, błąd pod polem, powiązane przez aria. */
 
 const controlClass =
-  "w-full min-w-0 rounded-md border bg-surface px-3 text-base text-ink placeholder:text-ink-muted disabled:bg-muted disabled:text-ink-muted";
+  "w-full min-w-0 rounded-md border bg-surface px-3 text-base text-ink transition-colors placeholder:text-ink-muted/80 hover:border-ink-muted focus:border-ink disabled:bg-muted disabled:text-ink-muted";
 
 function errorProps(id: string, error?: string, hint?: string) {
   const describedBy = [hint ? `${id}-hint` : null, error ? `${id}-error` : null].filter(Boolean).join(" ");
@@ -111,7 +111,7 @@ export function CheckboxField({
           {...rest}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="mt-0.5 size-5 shrink-0 accent-ink"
+          className="mt-0.5 size-5 shrink-0 cursor-pointer accent-ink"
         />
         <span>
           <span className="block font-medium">{label}</span>
@@ -139,8 +139,8 @@ export function SubmitButton({
 }: {
   children: ReactNode;
   pendingLabel?: string;
-  variant?: "primary" | "secondary" | "quiet";
-  size?: "md" | "lg";
+  variant?: "primary" | "accent" | "secondary" | "quiet";
+  size?: "sm" | "md" | "lg";
   className?: string;
   name?: string;
   value?: string;
@@ -159,9 +159,7 @@ export function FormAlert({ state }: { state: FormState }) {
     <div aria-live="polite" className="empty:hidden">
       {state.message ? (
         <p
-          className={`flex gap-2 rounded-md border p-3 text-sm ${
-            state.ok ? "border-success/30 bg-success-soft" : "border-danger/40 bg-danger-soft"
-          }`}
+          className={`flex gap-2 rounded-md p-3 text-sm ${state.ok ? "bg-success-soft text-ink" : "bg-danger-soft text-ink"}`}
         >
           {state.ok ? (
             <CircleCheck aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" />
@@ -172,8 +170,8 @@ export function FormAlert({ state }: { state: FormState }) {
         </p>
       ) : null}
       {state.warning ? (
-        <p className="mt-2 flex gap-2 rounded-md border border-dashed border-line-strong bg-accent-soft p-3 text-sm">
-          <Info aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+        <p className="mt-2 flex gap-2 rounded-md bg-warning-soft p-3 text-sm text-ink">
+          <Info aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-warning" />
           <span>{state.warning}</span>
         </p>
       ) : null}

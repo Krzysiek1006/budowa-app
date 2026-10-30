@@ -1,15 +1,33 @@
 import "server-only";
 import { cache } from "react";
-import { and, asc, desc, eq, gte, inArray, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { assignments, changeOrders, clients, crews, jobEvents, jobs, priceItems, quotes } from "@/db/schema";
+import {
+  assignments,
+  changeOrders,
+  clients,
+  crews,
+  jobEvents,
+  jobs,
+  payments,
+  priceItems,
+  quotes,
+  subcontractors,
+  timeEntries,
+  workerPayments,
+  workers,
+} from "@/db/schema";
 import { addDays, type ISODate } from "@/lib/dates";
 import { jobFinancials } from "@/lib/job-math";
+import { addMonths, addMonthSummaries, earningsCents, monthOf, monthRange, summarizeMonth, ZERO_MONTH, type Month } from "@/lib/payroll";
+import { planFeatures, type Plan } from "@/lib/plans";
 
 /**
  * Warstwa dostępu do danych. Każda funkcja przyjmuje companyId z sesji
  * i filtruje po nim, więc firma nigdy nie zobaczy danych innej firmy.
  */
+
+const OPEN_JOB_STATUSES = ["new", "quoted", "accepted", "in_progress", "done"] as const;
 
 export async function listJobs(companyId: string) {
   const db = await getDb();
@@ -37,6 +55,17 @@ export async function listJobs(companyId: string) {
 
 export type JobListItem = Awaited<ReturnType<typeof listJobs>>[number];
 
+/** Zlecenia, do których można jeszcze wpisać godziny albo koszty. */
+export async function listOpenJobs(companyId: string) {
+  const db = await getDb();
+  return db.query.jobs.findMany({
+    where: and(eq(jobs.companyId, companyId), inArray(jobs.status, [...OPEN_JOB_STATUSES])),
+    columns: { id: true, title: true },
+    with: { client: { columns: { name: true } } },
+    orderBy: desc(jobs.updatedAt),
+  });
+}
+
 /** Pełne dane zlecenia. cache(): układ i strona zlecenia dzielą jedno zapytanie na żądanie. */
 export const getJob = cache(async (companyId: string, jobId: string) => {
   const db = await getDb();
@@ -46,20 +75,47 @@ export const getJob = cache(async (companyId: string, jobId: string) => {
       client: true,
       quote: { with: { lines: { orderBy: (line, { asc }) => asc(line.position) } } },
       changeOrders: { orderBy: (order, { asc }) => asc(order.createdAt) },
-      assignments: { with: { crew: true }, orderBy: (a, { asc }) => asc(a.startDate) },
+      assignments: {
+        with: {
+          crew: { columns: { id: true, name: true } },
+          worker: { columns: { id: true, name: true } },
+          subcontractor: { columns: { id: true, name: true } },
+        },
+        orderBy: (a, { asc }) => asc(a.startDate),
+      },
       costs: { orderBy: (cost, { desc }) => desc(cost.incurredOn) },
       payments: { orderBy: (payment, { desc }) => desc(payment.paidOn) },
       events: { orderBy: (event, { desc }) => desc(event.createdAt), limit: 30 },
+      timeEntries: {
+        with: { worker: { columns: { id: true, name: true } } },
+        orderBy: (entry, { desc }) => desc(entry.workDate),
+      },
+      subcontracts: {
+        with: {
+          subcontractor: { columns: { id: true, name: true, trade: true, phone: true } },
+          payments: { orderBy: (cost, { desc }) => desc(cost.incurredOn) },
+        },
+        orderBy: (s, { asc }) => asc(s.createdAt),
+      },
     },
   });
   if (!job) return null;
+  const subcontractList = job.subcontracts.map((subcontract) => ({
+    ...subcontract,
+    paidCents: subcontract.payments.reduce((sum, payment) => sum + payment.amountCents, 0),
+  }));
+  const laborCents = earningsCents(job.timeEntries);
   return {
     ...job,
+    subcontracts: subcontractList,
+    laborCents,
     financials: jobFinancials({
       quote: job.quote ?? null,
       changeOrders: job.changeOrders,
       payments: job.payments,
       costs: job.costs,
+      laborCents,
+      subcontracts: subcontractList,
     }),
   };
 });
@@ -88,12 +144,133 @@ export async function listPriceItems(companyId: string) {
   return db.select().from(priceItems).where(eq(priceItems.companyId, companyId)).orderBy(asc(priceItems.name));
 }
 
+// ---------- Ekipy, pracownicy, podwykonawcy ----------
+
 export async function listCrews(companyId: string) {
   const db = await getDb();
-  return db.select().from(crews).where(eq(crews.companyId, companyId)).orderBy(asc(crews.name));
+  return db.query.crews.findMany({
+    where: eq(crews.companyId, companyId),
+    orderBy: asc(crews.name),
+    with: { workers: { where: eq(workers.active, true), columns: { id: true, name: true }, orderBy: asc(workers.name) } },
+  });
 }
 
-/** Terminy ekip, które nachodzą na przedział dat (włącznie). */
+export async function listWorkers(companyId: string, options: { includeInactive?: boolean } = {}) {
+  const db = await getDb();
+  return db.query.workers.findMany({
+    where: options.includeInactive
+      ? eq(workers.companyId, companyId)
+      : and(eq(workers.companyId, companyId), eq(workers.active, true)),
+    orderBy: [desc(workers.active), asc(workers.name)],
+    with: { crew: { columns: { id: true, name: true } } },
+  });
+}
+
+/** Lista płac za miesiąc: każdy pracownik z godzinami, zarobkiem, zaliczkami i resztą do wypłaty. */
+export async function getPayrollMonth(companyId: string, month: Month) {
+  const db = await getDb();
+  const { start, end } = monthRange(month);
+  const [workerList, entries, monthPayments] = await Promise.all([
+    listWorkers(companyId, { includeInactive: true }),
+    db
+      .select({ workerId: timeEntries.workerId, minutes: timeEntries.minutes, hourlyRateCents: timeEntries.hourlyRateCents })
+      .from(timeEntries)
+      .where(and(eq(timeEntries.companyId, companyId), gte(timeEntries.workDate, start), lte(timeEntries.workDate, end))),
+    db
+      .select({ workerId: workerPayments.workerId, kind: workerPayments.kind, amountCents: workerPayments.amountCents })
+      .from(workerPayments)
+      .where(and(eq(workerPayments.companyId, companyId), eq(workerPayments.month, month))),
+  ]);
+  const rows = workerList
+    .map((worker) => ({
+      worker,
+      summary: summarizeMonth(
+        entries.filter((entry) => entry.workerId === worker.id),
+        monthPayments.filter((payment) => payment.workerId === worker.id),
+      ),
+    }))
+    // Zwolnieni pracownicy znikają z listy, chyba że coś mają w tym miesiącu.
+    .filter(({ worker, summary }) => worker.active || summary.minutes > 0 || summary.advancesCents > 0 || summary.payoutsCents > 0);
+  return { rows, total: rows.reduce((sum, row) => addMonthSummaries(sum, row.summary), ZERO_MONTH) };
+}
+
+export async function getWorker(companyId: string, workerId: string, month: Month) {
+  const db = await getDb();
+  const worker = await db.query.workers.findFirst({
+    where: and(eq(workers.id, workerId), eq(workers.companyId, companyId)),
+    with: { crew: { columns: { id: true, name: true } } },
+  });
+  if (!worker) return null;
+  const { start, end } = monthRange(month);
+  const [entries, monthPayments] = await Promise.all([
+    db.query.timeEntries.findMany({
+      where: and(eq(timeEntries.workerId, workerId), gte(timeEntries.workDate, start), lte(timeEntries.workDate, end)),
+      orderBy: [desc(timeEntries.workDate), desc(timeEntries.createdAt)],
+      with: { job: { columns: { id: true, title: true } } },
+    }),
+    db.query.workerPayments.findMany({
+      where: and(eq(workerPayments.workerId, workerId), eq(workerPayments.month, month)),
+      orderBy: [desc(workerPayments.paidOn), desc(workerPayments.createdAt)],
+    }),
+  ]);
+  return { worker, entries, payments: monthPayments, summary: summarizeMonth(entries, monthPayments) };
+}
+
+export async function listSubcontractors(companyId: string) {
+  const db = await getDb();
+  const rows = await db.query.subcontractors.findMany({
+    where: eq(subcontractors.companyId, companyId),
+    orderBy: asc(subcontractors.name),
+    with: {
+      subcontracts: {
+        columns: { id: true, amountCents: true },
+        with: { payments: { columns: { amountCents: true } }, job: { columns: { status: true } } },
+      },
+    },
+  });
+  return rows.map((subcontractor) => {
+    let agreedCents = 0;
+    let paidCents = 0;
+    let unpaidCents = 0;
+    let openJobs = 0;
+    for (const subcontract of subcontractor.subcontracts) {
+      const paid = subcontract.payments.reduce((sum, payment) => sum + payment.amountCents, 0);
+      agreedCents += subcontract.amountCents;
+      paidCents += paid;
+      unpaidCents += Math.max(0, subcontract.amountCents - paid);
+      if (subcontract.job.status !== "settled" && subcontract.job.status !== "cancelled") openJobs += 1;
+    }
+    return { ...subcontractor, agreedCents, paidCents, unpaidCents, openJobs };
+  });
+}
+
+export const getSubcontractor = cache(async (companyId: string, subcontractorId: string) => {
+  const db = await getDb();
+  const subcontractor = await db.query.subcontractors.findFirst({
+    where: and(eq(subcontractors.id, subcontractorId), eq(subcontractors.companyId, companyId)),
+    with: {
+      subcontracts: {
+        with: {
+          job: { columns: { id: true, title: true, status: true } },
+          payments: { orderBy: (cost, { desc }) => desc(cost.incurredOn) },
+        },
+        orderBy: (s, { desc }) => desc(s.createdAt),
+      },
+    },
+  });
+  if (!subcontractor) return null;
+  return {
+    ...subcontractor,
+    subcontracts: subcontractor.subcontracts.map((subcontract) => ({
+      ...subcontract,
+      paidCents: subcontract.payments.reduce((sum, payment) => sum + payment.amountCents, 0),
+    })),
+  };
+});
+
+// ---------- Kalendarz ----------
+
+/** Terminy, które nachodzą na przedział dat (włącznie), z tym, kto pracuje. */
 export async function listAssignmentsInRange(companyId: string, start: ISODate, end: ISODate) {
   const db = await getDb();
   return db.query.assignments.findMany({
@@ -102,45 +279,89 @@ export async function listAssignmentsInRange(companyId: string, start: ISODate, 
     with: {
       job: { columns: { id: true, title: true, address: true, status: true } },
       crew: { columns: { id: true, name: true } },
+      worker: { columns: { id: true, name: true } },
+      subcontractor: { columns: { id: true, name: true } },
     },
   });
 }
 
-export async function getWeek(companyId: string, monday: ISODate) {
-  const [crewList, weekAssignments] = await Promise.all([
-    listCrews(companyId),
+export type AssignmentWithPeople = Awaited<ReturnType<typeof listAssignmentsInRange>>[number];
+
+export async function getWeek(companyId: string, plan: Plan, monday: ISODate) {
+  const features = planFeatures(plan);
+  const [crewList, workerList, weekAssignments] = await Promise.all([
+    features.crews ? listCrews(companyId) : Promise.resolve([]),
+    features.workers ? listWorkers(companyId) : Promise.resolve([]),
     listAssignmentsInRange(companyId, monday, addDays(monday, 6)),
   ]);
-  return { crews: crewList, assignments: weekAssignments };
+  return { crews: crewList, workers: workerList, assignments: weekAssignments };
 }
 
-export async function getDashboard(companyId: string, today: ISODate) {
+// ---------- Pulpit ----------
+
+export async function getDashboard(companyId: string, plan: Plan, today: ISODate) {
   const db = await getDb();
-  const [todayAssignments, waitingQuotes, pendingOrders, jobList, crewList] = await Promise.all([
-    listAssignmentsInRange(companyId, today, today),
-    db.query.quotes.findMany({
-      where: and(eq(quotes.companyId, companyId), eq(quotes.status, "sent")),
-      orderBy: asc(quotes.sentAt),
-      with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
-    }),
-    db.query.changeOrders.findMany({
-      where: and(eq(changeOrders.companyId, companyId), eq(changeOrders.status, "sent")),
-      orderBy: asc(changeOrders.sentAt),
-      with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
-    }),
-    listJobs(companyId),
-    listCrews(companyId),
-  ]);
+  const month = monthOf(today);
+  const firstChartMonth = addMonths(month, -5);
+  const monthExpr = sql<string>`substr(${payments.paidOn}, 1, 7)`;
+  const [todayAssignments, waitingQuotes, pendingOrders, jobList, crewCount, workerCount, revenueByMonth, payroll] =
+    await Promise.all([
+      listAssignmentsInRange(companyId, today, today),
+      db.query.quotes.findMany({
+        where: and(eq(quotes.companyId, companyId), eq(quotes.status, "sent")),
+        orderBy: asc(quotes.sentAt),
+        with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
+      }),
+      db.query.changeOrders.findMany({
+        where: and(eq(changeOrders.companyId, companyId), eq(changeOrders.status, "sent")),
+        orderBy: asc(changeOrders.sentAt),
+        with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
+      }),
+      listJobs(companyId),
+      db.$count(crews, eq(crews.companyId, companyId)),
+      db.$count(workers, and(eq(workers.companyId, companyId), eq(workers.active, true))),
+      db
+        .select({ month: monthExpr, cents: sql<number>`sum(${payments.amountCents})` })
+        .from(payments)
+        .where(and(eq(payments.companyId, companyId), gte(payments.paidOn, monthRange(firstChartMonth).start)))
+        .groupBy(monthExpr),
+      planFeatures(plan).workers ? getPayrollMonth(companyId, month) : Promise.resolve(null),
+    ]);
+
+  const chartMonths = Array.from({ length: 6 }, (_, index) => addMonths(firstChartMonth, index));
+  const revenue = chartMonths.map((m) => ({
+    month: m,
+    cents: Number(revenueByMonth.find((row) => row.month === m)?.cents ?? 0),
+  }));
+
+  // Do zebrania: zaakceptowane i dalsze zlecenia, za które klient jeszcze nie zapłacił całości.
+  const collectable = jobList.filter(
+    (job) => ["accepted", "in_progress", "done", "settled"].includes(job.status) && job.financials.remainingCents > 0,
+  );
+
   return {
+    month,
     todayAssignments,
     waitingQuotes,
     pendingOrders,
+    waitingQuotesCents: jobList
+      .filter((job) => job.quote?.status === "sent")
+      .reduce((sum, job) => sum + job.financials.quote.grossCents, 0),
     jobCount: jobList.length,
-    crewCount: crewList.length,
+    crewCount,
+    workerCount,
+    inProgressCount: jobList.filter((job) => job.status === "in_progress").length,
     newJobs: jobList.filter((job) => job.status === "new"),
     unpaid: jobList.filter((job) => (job.status === "done" || job.status === "settled") && job.financials.remainingCents > 0),
+    collectableCents: collectable.reduce((sum, job) => sum + job.financials.remainingCents, 0),
+    collectableJobs: collectable.length,
+    revenue,
+    payrollRemainingCents: payroll ? Math.max(0, payroll.total.remainingCents) : null,
+    payrollWorkers: payroll ? payroll.rows.filter((row) => row.summary.remainingCents > 0).length : 0,
   };
 }
+
+// ---------- Strona klienta ----------
 
 /** Strona dla klienta. Tylko to, co klient ma prawo zobaczyć. */
 export async function getClientPortal(token: string) {
@@ -176,3 +397,8 @@ export async function getClientPortal(token: string) {
 }
 
 export type ClientPortal = NonNullable<Awaited<ReturnType<typeof getClientPortal>>>;
+
+/** Koszty materiałów i inne bez płatności dla podwykonawców (te są przy podwykonawcach). */
+export function ownCosts<T extends { subcontractId: string | null }>(list: T[]): T[] {
+  return list.filter((cost) => cost.subcontractId === null);
+}

@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Plus } from "lucide-react";
-import { Card, EmptyState, JobStatusChip, LoadingList, PageHeader } from "@/components/panel/primitives";
+import { Mail, Phone, Plus } from "lucide-react";
+import { Avatar, Card, EmptyState, JobStatusChip, LoadingList, PageHeader } from "@/components/panel/primitives";
 import { buttonClasses } from "@/components/ui";
 import { getCurrentUser, requireUser } from "@/server/auth";
 import { getClient } from "@/server/queries";
@@ -40,7 +40,31 @@ async function ClientDetail({ params }: { params: Params }) {
             Klienci
           </Link>
         }
-        title={client.name}
+        title={
+          <span className="flex items-center gap-3">
+            <Avatar name={client.name} className="size-11 text-base" />
+            {client.name}
+          </span>
+        }
+        description={
+          client.phone || client.email || client.address ? (
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              {client.phone ? (
+                <a href={`tel:${client.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1 text-ink">
+                  <Phone aria-hidden="true" size={14} strokeWidth={1.75} />
+                  {client.phone}
+                </a>
+              ) : null}
+              {client.email ? (
+                <a href={`mailto:${client.email}`} className="inline-flex items-center gap-1 break-all text-ink">
+                  <Mail aria-hidden="true" size={14} strokeWidth={1.75} />
+                  {client.email}
+                </a>
+              ) : null}
+              {client.address ? <span>{client.address}</span> : null}
+            </span>
+          ) : undefined
+        }
         actions={
           <Link href={`/panel/zlecenia/nowe?klient=${client.id}`} className={buttonClasses("primary", "md", "no-underline")}>
             <Plus aria-hidden="true" size={18} strokeWidth={2} />

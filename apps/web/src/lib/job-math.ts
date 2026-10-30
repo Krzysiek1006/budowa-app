@@ -1,6 +1,6 @@
 /**
  * Rozliczenie zlecenia: wartość z oferty i prac dodatkowych, wpłaty, koszty, wynik.
- * Bez zależności poza money.ts, testowane w job-math.test.ts.
+ * Bez zależności poza money.ts, testowane w lib.test.ts.
  */
 import { addTotals, quoteTotals, totalsFromNet, ZERO_TOTALS, type Totals, type VatRate } from "./money.ts";
 
@@ -14,7 +14,12 @@ export interface FinancialInput {
   } | null;
   changeOrders: { amountCents: number; status: DecisionStatus }[];
   payments: { amountCents: number }[];
+  /** Zapisane koszty netto, w tym płatności dla podwykonawców. */
   costs: { amountCents: number }[];
+  /** Robocizna z godzin pracowników przy tym zleceniu. */
+  laborCents?: number;
+  /** Umówione prace podwykonawców i ile z tego już zapłacono. */
+  subcontracts?: { amountCents: number; paidCents: number }[];
 }
 
 export interface Financials {
@@ -27,7 +32,12 @@ export interface Financials {
   paidCents: number;
   remainingCents: number;
   costsCents: number;
-  /** Wynik na zleceniu: wartość netto minus koszty netto. */
+  laborCents: number;
+  /** Ile jeszcze trzeba zapłacić podwykonawcom według umówionych kwot. */
+  subcontractsUnpaidCents: number;
+  /** Wszystko, co zlecenie kosztuje: koszty, robocizna i niezapłacona reszta dla podwykonawców. */
+  totalCostCents: number;
+  /** Wynik na zleceniu: wartość netto minus wszystkie koszty. */
   marginCents: number;
   marginPercent: number | null;
 }
@@ -47,7 +57,13 @@ export function jobFinancials(input: FinancialInput): Financials {
   const value = addTotals(quote, extrasAccepted);
   const paidCents = input.payments.reduce((sum, payment) => sum + payment.amountCents, 0);
   const costsCents = input.costs.reduce((sum, cost) => sum + cost.amountCents, 0);
-  const marginCents = value.netCents - costsCents;
+  const laborCents = input.laborCents ?? 0;
+  const subcontractsUnpaidCents = (input.subcontracts ?? []).reduce(
+    (sum, subcontract) => sum + Math.max(0, subcontract.amountCents - subcontract.paidCents),
+    0,
+  );
+  const totalCostCents = costsCents + laborCents + subcontractsUnpaidCents;
+  const marginCents = value.netCents - totalCostCents;
 
   return {
     quote,
@@ -58,6 +74,9 @@ export function jobFinancials(input: FinancialInput): Financials {
     paidCents,
     remainingCents: value.grossCents - paidCents,
     costsCents,
+    laborCents,
+    subcontractsUnpaidCents,
+    totalCostCents,
     marginCents,
     marginPercent: value.netCents > 0 ? Math.round((marginCents / value.netCents) * 100) : null,
   };

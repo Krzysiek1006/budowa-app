@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Card, EmptyState, LoadingList, PageHeader } from "@/components/panel/primitives";
+import { ChevronRight, UsersRound } from "lucide-react";
+import { Avatar, Card, EmptyState, LoadingList, PageHeader } from "@/components/panel/primitives";
 import { plural } from "@/lib/labels";
 import { requireUser } from "@/server/auth";
 import { listClients } from "@/server/queries";
@@ -29,7 +30,11 @@ async function ClientsList() {
   const user = await requireUser();
   const clients = await listClients(user.company.id);
   if (!clients.length) {
-    return <EmptyState title="Nie masz jeszcze klientów.">Dodaj pierwszego klienta albo utwórz zlecenie z nowym klientem.</EmptyState>;
+    return (
+      <EmptyState icon={<UsersRound size={20} strokeWidth={1.75} aria-hidden="true" />} title="Nie masz jeszcze klientów.">
+        Dodaj pierwszego klienta albo utwórz zlecenie z nowym klientem.
+      </EmptyState>
+    );
   }
   return (
     <ul className="divide-y divide-line self-start overflow-hidden rounded-lg border border-line bg-surface">
@@ -40,18 +45,20 @@ async function ClientsList() {
           <li key={client.id}>
             <Link
               href={`/panel/klienci/${client.id}`}
-              className="flex items-center justify-between gap-4 px-4 py-3 no-underline transition-colors hover:bg-page sm:px-5"
+              className="flex items-center gap-3 px-4 py-3 no-underline transition-colors hover:bg-page sm:px-5"
             >
-              <span className="min-w-0">
+              <Avatar name={client.name} />
+              <span className="min-w-0 flex-1">
                 <span className="block font-semibold text-ink">{client.name}</span>
                 <span className="block truncate text-sm text-ink-muted">
-                  {[client.phone, client.email, client.address].filter(Boolean).join(" · ") || "brak danych kontaktowych"}
+                  {[client.phone, client.email, client.address].filter(Boolean).join(", ") || "brak danych kontaktowych"}
                 </span>
               </span>
               <span className="shrink-0 text-right text-sm text-ink-muted">
                 {plural(client.jobs.length, "zlecenie", "zlecenia", "zleceń")}
                 {open ? <span className="block text-xs">{plural(open, "otwarte", "otwarte", "otwartych")}</span> : null}
               </span>
+              <ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} className="shrink-0 text-ink-muted" />
             </Link>
           </li>
         );

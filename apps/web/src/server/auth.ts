@@ -6,6 +6,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
 import { companies, sessions, users } from "@/db/schema";
+import type { Plan } from "@/lib/plans";
 
 export const SESSION_COOKIE = "budowa_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -84,6 +85,7 @@ export interface CurrentUser {
     address: string | null;
     phone: string | null;
     email: string | null;
+    plan: Plan;
   };
 }
 
@@ -104,6 +106,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       address: companies.address,
       phone: companies.phone,
       companyEmail: companies.email,
+      plan: companies.plan,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -124,6 +127,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       address: row.address,
       phone: row.phone,
       email: row.companyEmail,
+      plan: row.plan,
     },
   };
 });
@@ -135,7 +139,7 @@ export async function requireUser(): Promise<CurrentUser> {
   return user;
 }
 
-/** Czy pokazywać logowanie do konta demo (lokalnie zawsze, w produkcji tylko z BUDOWA_DEMO=1). */
+/** Czy pokazywać logowanie do konta demo (lokalnie zawsze, w produkcji tylko z DEMO_LOGIN=1). */
 export function demoLoginEnabled() {
-  return process.env.NODE_ENV !== "production" || process.env.BUDOWA_DEMO === "1";
+  return process.env.NODE_ENV !== "production" || process.env.DEMO_LOGIN === "1";
 }

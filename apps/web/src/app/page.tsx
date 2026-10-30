@@ -1,5 +1,7 @@
+import { AiQuotes } from "@/components/ai-quotes";
 import { Contact } from "@/components/contact";
 import { DemoSection } from "@/components/demo-section";
+import { Faq } from "@/components/faq";
 import { Features } from "@/components/features";
 import { Hero } from "@/components/hero";
 import { Pricing } from "@/components/pricing";
@@ -18,9 +20,11 @@ export default function Home() {
       <SiteHeader />
       <main id="tresc" tabIndex={-1} className="outline-none">
         <Hero />
+        <AiQuotes />
         <Features />
         <DemoSection />
         <Pricing />
+        <Faq />
         <Contact />
       </main>
       <SiteFooter />

@@ -5,10 +5,12 @@ import { useEffect, useId, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { ContactTopicLink } from "@/components/contact-topic";
 import { buttonClasses, Wordmark } from "@/components/ui";
+import { brand } from "@/content/brand";
 
 const links = [
+  { href: "#wyceny-ai", label: "Wyceny AI" },
   { href: "#mozliwosci", label: "Możliwości" },
-  { href: "#demo", label: "Zobacz demo" },
+  { href: "#demo", label: "Demo" },
   { href: "#cennik", label: "Cennik" },
   { href: "#kontakt", label: "Kontakt" },
 ];
@@ -22,7 +24,7 @@ export function SiteHeader() {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setOpen(false);
     };
-    const desktop = window.matchMedia("(min-width: 768px)");
+    const desktop = window.matchMedia("(min-width: 1024px)");
     const onResize = () => {
       if (desktop.matches) setOpen(false);
     };
@@ -39,11 +41,11 @@ export function SiteHeader() {
   return (
     <header id="top" className="sticky top-0 z-40 border-b border-line bg-page/95 backdrop-blur-sm">
       <div className="mx-auto flex h-16 w-full max-w-page items-center gap-4 px-4 sm:px-6 lg:px-8">
-        <a href="#top" className="-ml-1 rounded-sm px-1 py-1 text-ink no-underline" aria-label="BUDOWA, strona główna">
+        <a href="#top" className="-ml-1 rounded-sm px-1 py-1 text-ink no-underline" aria-label={`${brand.name}, strona główna`}>
           <Wordmark />
         </a>
 
-        <nav aria-label="Główna" className="ml-auto hidden md:block">
+        <nav aria-label="Główna" className="ml-auto hidden lg:block">
           <ul className="flex items-center gap-1">
             {links.map((link) => (
               <li key={link.href}>
@@ -60,11 +62,11 @@ export function SiteHeader() {
 
         <Link
           href="/logowanie"
-          className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-muted md:block"
+          className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-muted lg:block"
         >
           Zaloguj się
         </Link>
-        <div className="hidden md:block">
+        <div className="hidden lg:block">
           <ContactTopicLink topic="presentation" className={buttonClasses("primary", "md", "no-underline")}>
             Umów prezentację
           </ContactTopicLink>
@@ -72,7 +74,7 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className={buttonClasses("secondary", "md", "ml-auto md:hidden")}
+          className={buttonClasses("secondary", "md", "ml-auto lg:hidden")}
           aria-expanded={open}
           aria-controls={menuId}
           onClick={() => setOpen((value) => !value)}
@@ -82,7 +84,7 @@ export function SiteHeader() {
         </button>
       </div>
 
-      <div id={menuId} hidden={!open} className="border-t border-line bg-page md:hidden">
+      <div id={menuId} hidden={!open} className="border-t border-line bg-page lg:hidden">
         <nav aria-label="Główna, wersja na telefon" className="mx-auto w-full max-w-page px-4 py-3 sm:px-6">
           <ul className="flex flex-col">
             {links.map((link) => (

@@ -80,10 +80,10 @@ export function Demo() {
     <div className="overflow-hidden rounded-lg border border-line bg-surface shadow-window">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-3 border-b border-line px-4 py-4 sm:px-6">
         <div className="min-w-0">
-          <p className="text-xs font-semibold tracking-wide text-ink-muted uppercase">Zlecenie</p>
+          <p className="text-sm text-ink-muted">Zlecenie w demo</p>
           <h3 className="heading text-xl">{JOB.title}</h3>
           <p className="text-sm text-ink-muted">
-            {JOB.client} · {JOB.place} · {JOB.flatArea} m²
+            {JOB.client}, {JOB.place}, {JOB.flatArea} m²
           </p>
         </div>
         <OfferStatusBadge status={state.offerStatus} />
@@ -111,7 +111,7 @@ export function Demo() {
               onClick={() => setActive(tab.id)}
               onKeyDown={(event) => onTabKeyDown(event, index)}
               className={`-mb-px flex h-14 min-w-0 items-center justify-center gap-2 border-b-2 px-2 text-sm font-semibold transition-colors focus-visible:-outline-offset-4 sm:justify-start sm:px-6 ${
-                selected ? "border-accent bg-surface text-ink" : "border-transparent text-ink-muted hover:text-ink"
+                selected ? "border-ink bg-surface text-ink" : "border-transparent text-ink-muted hover:text-ink"
               }`}
             >
               <span

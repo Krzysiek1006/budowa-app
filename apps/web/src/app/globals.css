@@ -1,23 +1,34 @@
 @import "tailwindcss";
 
-/* Tokeny z DESIGN.md. Strony używają tylko tych nazw. */
+/*
+ * Tokeny z DESIGN.md. Strony używają tylko tych nazw.
+ * Beton i tynk na tło, grafit na tekst, jeden kolor odblaskowy jak kamizelka na budowie.
+ */
 @theme {
   --color-*: initial;
-  --color-page: #f5f5f2;
+  --color-white: #ffffff;
+  --color-page: #eef1f4;
   --color-surface: #ffffff;
-  --color-muted: #ecece7;
-  --color-line: #dcdcd5;
-  --color-line-strong: #858b91;
-  --color-ink: #202428;
-  --color-ink-muted: #565c63;
-  --color-accent: #f2b705;
-  --color-accent-hover: #e0a800;
-  --color-accent-active: #cc9900;
-  --color-accent-soft: #fcf1cc;
-  --color-success: #1e6b45;
-  --color-success-soft: #e5f2ea;
-  --color-danger: #b42318;
-  --color-danger-soft: #fbeae8;
+  --color-muted: #e6eaee;
+  --color-line: #dfe4ea;
+  --color-line-strong: #8a94a1;
+  --color-ink: #172031;
+  --color-ink-soft: #2a3650;
+  --color-ink-muted: #586374;
+  --color-accent: #d4f04c;
+  --color-accent-hover: #c6e43b;
+  --color-accent-active: #b5d22e;
+  --color-accent-soft: #f2fad6;
+  --color-success: #15724a;
+  --color-success-soft: #e2f3ea;
+  --color-warning: #8f5300;
+  --color-warning-soft: #fdf1d8;
+  --color-info: #1f55c9;
+  --color-info-soft: #e7eefd;
+  --color-danger: #c2321f;
+  --color-danger-soft: #fcebe7;
+  /* Wykres: wcześniejsze miesiące, bieżący jest w kolorze ink. */
+  --color-chart-rest: #a3adb9;
 
   --text-*: initial;
   --text-xs: 0.8125rem;
@@ -25,25 +36,32 @@
   --text-sm: 0.875rem;
   --text-sm--line-height: 1.25rem;
   --text-base: 1rem;
-  --text-base--line-height: 1.625rem;
+  --text-base--line-height: 1.5rem;
   --text-lg: 1.125rem;
-  --text-lg--line-height: 1.75rem;
+  --text-lg--line-height: 1.625rem;
   --text-xl: 1.375rem;
-  --text-xl--line-height: 1.875rem;
+  --text-xl--line-height: 1.75rem;
   --text-2xl: 1.75rem;
-  --text-2xl--line-height: 2.25rem;
-  --text-3xl: 2.5rem;
-  --text-3xl--line-height: 2.875rem;
-  --text-4xl: 3.5rem;
-  --text-4xl--line-height: 3.875rem;
+  --text-2xl--line-height: 2.125rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.5rem;
+  --text-4xl: 3rem;
+  --text-4xl--line-height: 3.125rem;
+  --text-5xl: 4rem;
+  --text-5xl--line-height: 4rem;
 
   --radius-*: initial;
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-full: 9999px;
 
   --shadow-*: initial;
-  --shadow-window: 0 1px 2px rgb(32 36 40 / 0.06), 0 16px 40px -20px rgb(32 36 40 / 0.28);
+  --shadow-sheet: 0 0 0 1px rgb(23 32 49 / 0.05), 0 1px 3px rgb(23 32 49 / 0.05);
+  --shadow-pop: 0 0 0 1px rgb(23 32 49 / 0.06), 0 14px 32px -12px rgb(23 32 49 / 0.28);
+  --shadow-window: 0 0 0 1px rgb(23 32 49 / 0.06), 0 24px 48px -24px rgb(23 32 49 / 0.4);
 
   --container-page: 75rem;
 
@@ -72,19 +90,28 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-archivo), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-sans: var(--font-barlow), ui-sans-serif, system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: var(--font-barlow-semi), var(--font-barlow), ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Nagłówki: węższa odmiana Barlow, jak oznakowanie na budowie. */
 @utility heading {
-  font-weight: 700;
-  font-stretch: 112.5%;
-  letter-spacing: -0.02em;
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/* Duże liczby: kwoty i wskaźniki na pulpicie. Cyfry proporcjonalne; równe szerokości tylko w kolumnach tabel. */
+@utility figure {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 @utility wordmark {
-  font-weight: 800;
-  font-stretch: 125%;
-  letter-spacing: 0.06em;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.03em;
 }
 
 @layer base {
@@ -111,7 +138,8 @@
   }
 
   ::selection {
-    background-color: var(--color-accent-soft);
+    background-color: var(--color-accent);
+    color: var(--color-ink);
   }
 
   a {

@@ -4,14 +4,15 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Trash2 } from "lucide-react";
 import { ActionButton } from "@/components/panel/action-button";
+import { AssigneeIcon, assigneeOf } from "@/components/panel/people";
 import { Card, EmptyState, LoadingList } from "@/components/panel/primitives";
-import { buttonClasses } from "@/components/ui";
 import { eachDay, formatDateRange, formatDayShort, polishHoliday, workingDays, workingDaysLabel } from "@/lib/dates";
+import { planFeatures } from "@/lib/plans";
 import { deleteAssignment } from "@/server/actions/work";
 import { requireUser } from "@/server/auth";
-import { getJob, listCrews } from "@/server/queries";
+import { getJob, listCrews, listSubcontractors, listWorkers } from "@/server/queries";
 import { todayInPoland } from "@/server/today";
-import { AssignmentForm } from "./assignment-form";
+import { AssignmentForm, type PersonOption } from "./assignment-form";
 
 export const metadata: Metadata = { title: "Plan" };
 
@@ -28,8 +29,27 @@ export default function PlanPage({ params }: { params: Params }) {
 async function Plan({ params }: { params: Params }) {
   const { id } = await params;
   const user = await requireUser();
-  const [job, crews, today] = await Promise.all([getJob(user.company.id, id), listCrews(user.company.id), todayInPoland()]);
+  const features = planFeatures(user.company.plan);
+  const companyId = user.company.id;
+  const [job, crews, workers, subcontractors, today] = await Promise.all([
+    getJob(companyId, id),
+    features.crews ? listCrews(companyId) : Promise.resolve([]),
+    features.workers ? listWorkers(companyId) : Promise.resolve([]),
+    features.subcontractors ? listSubcontractors(companyId) : Promise.resolve([]),
+    todayInPoland(),
+  ]);
   if (!job) notFound();
+
+  const people: PersonOption[] = [
+    ...crews.map((crew) => ({
+      value: `crew:${crew.id}`,
+      kind: "crew" as const,
+      name: crew.name,
+      detail: crew.workers.length ? crew.workers.map((worker) => worker.name.split(" ")[0]).join(", ") : crew.members,
+    })),
+    ...workers.map((worker) => ({ value: `worker:${worker.id}`, kind: "worker" as const, name: worker.name, detail: worker.trade })),
+    ...subcontractors.map((sub) => ({ value: `sub:${sub.id}`, kind: "sub" as const, name: sub.name, detail: sub.trade })),
+  ];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
@@ -38,7 +58,7 @@ async function Plan({ params }: { params: Params }) {
         title="Terminy tego zlecenia"
         actions={
           <Link href="/panel/kalendarz" className="text-sm font-medium text-ink underline">
-            Kalendarz wszystkich ekip
+            Zobacz kalendarz
           </Link>
         }
         className="self-start"
@@ -46,23 +66,27 @@ async function Plan({ params }: { params: Params }) {
         {job.assignments.length ? (
           <ul className="divide-y divide-line">
             {job.assignments.map((assignment) => {
+              const who = assigneeOf(assignment);
               const holidays = eachDay(assignment.startDate, assignment.endDate)
                 .map((day) => ({ day, name: polishHoliday(day) }))
                 .filter((entry) => entry.name);
               return (
                 <li key={assignment.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
-                  <div className="min-w-0">
-                    <p className="font-semibold">{assignment.crew.name}</p>
-                    <p className="text-sm">
-                      {formatDateRange(assignment.startDate, assignment.endDate)}
-                      <span className="text-ink-muted"> · {workingDaysLabel(workingDays(assignment.startDate, assignment.endDate))}</span>
-                    </p>
-                    {holidays.length ? (
-                      <p className="mt-0.5 text-xs text-ink-muted">
-                        Święto w tym czasie: {holidays.map((entry) => `${entry.name} (${formatDayShort(entry.day)})`).join(", ")}.
+                  <div className="flex min-w-0 gap-3">
+                    <AssigneeIcon kind={who.kind} name={who.name} />
+                    <div className="min-w-0">
+                      <p className="font-semibold">{who.name}</p>
+                      <p className="text-sm">
+                        {formatDateRange(assignment.startDate, assignment.endDate)}
+                        <span className="text-ink-muted">, {workingDaysLabel(workingDays(assignment.startDate, assignment.endDate))}</span>
                       </p>
-                    ) : null}
-                    {assignment.note ? <p className="mt-1 text-sm text-ink-muted">{assignment.note}</p> : null}
+                      {holidays.length ? (
+                        <p className="mt-0.5 text-xs text-ink-muted">
+                          Święto w tym czasie: {holidays.map((entry) => `${entry.name} (${formatDayShort(entry.day)})`).join(", ")}.
+                        </p>
+                      ) : null}
+                      {assignment.note ? <p className="mt-1 text-sm text-ink-muted">{assignment.note}</p> : null}
+                    </div>
                   </div>
                   <ActionButton
                     action={deleteAssignment}
@@ -79,28 +103,22 @@ async function Plan({ params }: { params: Params }) {
           </ul>
         ) : (
           <EmptyState title="Zlecenie nie ma jeszcze terminu.">
-            Wybierz ekipę i daty. Klient zobaczy planowany termin na swojej stronie.
+            {features.workers ? "Wybierz, kto pracuje, i daty." : "Ustaw daty prac."} Klient zobaczy termin na swojej stronie.
           </EmptyState>
         )}
       </Card>
 
       <Card id="plan-new" title="Dodaj termin" className="self-start">
-        {crews.length ? (
-          <AssignmentForm
-            jobId={job.id}
-            crews={crews.map((crew) => ({ id: crew.id, name: crew.name, members: crew.members }))}
-            today={today}
-          />
-        ) : (
-          <EmptyState
-            title="Najpierw dodaj ekipę."
-            action={
-              <Link href="/panel/ekipy" className={buttonClasses("secondary", "md", "no-underline")}>
-                Przejdź do ekip
-              </Link>
-            }
-          />
-        )}
+        <AssignmentForm jobId={job.id} people={people} today={today} />
+        {features.workers && !people.length ? (
+          <p className="mt-4 text-sm text-ink-muted">
+            Na liście pojawią się{" "}
+            <Link href="/panel/pracownicy" className="text-ink underline">
+              pracownicy
+            </Link>
+            {features.crews ? " i ekipy" : ""}, gdy ich dodasz.
+          </p>
+        ) : null}
       </Card>
     </div>
   );

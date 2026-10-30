@@ -14,6 +14,7 @@ const createdAt = () =>
 const UNIT = ["m2", "mb", "szt", "h", "kpl", "ryczalt"] as const;
 const VAT = ["23", "8", "5", "0", "zw"] as const;
 const DECISION = ["draft", "sent", "accepted", "rejected"] as const;
+const PLANS = ["solo", "zespol", "firma"] as const;
 
 export const companies = sqliteTable("companies", {
   id: text("id").primaryKey(),
@@ -24,6 +25,8 @@ export const companies = sqliteTable("companies", {
   email: text("email"),
   nextOfferNumber: integer("next_offer_number").notNull().default(1),
   createdAt: createdAt(),
+  /** Pakiet: solo (sam właściciel), zespol (pracownicy na godziny), firma (do tego ekipy i podwykonawcy). */
+  plan: text("plan", { enum: PLANS }).notNull().default("zespol"),
 });
 
 export const users = sqliteTable(
@@ -216,6 +219,118 @@ export const crews = sqliteTable(
   (t) => [index("crews_company_idx").on(t.companyId)],
 );
 
+export const workers = sqliteTable(
+  "workers",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    phone: text("phone"),
+    /** Fach albo rola, np. „glazurnik”, „pomocnik”. */
+    trade: text("trade"),
+    /** Stawka za godzinę w groszach. */
+    hourlyRateCents: integer("hourly_rate_cents").notNull().default(0),
+    /** Ekipa, w której zwykle pracuje (pakiet Firma). */
+    crewId: text("crew_id").references(() => crews.id, { onDelete: "set null" }),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index("workers_company_idx").on(t.companyId), index("workers_crew_idx").on(t.crewId)],
+);
+
+/** Przepracowane godziny. Stawka zapisana z dnia wpisu, żeby zmiana stawki nie zmieniała starych miesięcy. */
+export const timeEntries = sqliteTable(
+  "time_entries",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    workerId: text("worker_id")
+      .notNull()
+      .references(() => workers.id, { onDelete: "cascade" }),
+    jobId: text("job_id").references(() => jobs.id, { onDelete: "set null" }),
+    workDate: text("work_date").notNull(),
+    minutes: integer("minutes").notNull(),
+    hourlyRateCents: integer("hourly_rate_cents").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("time_entries_company_date_idx").on(t.companyId, t.workDate),
+    index("time_entries_worker_idx").on(t.workerId),
+    index("time_entries_job_idx").on(t.jobId),
+  ],
+);
+
+/** Zaliczki w trakcie miesiąca i wypłata reszty na koniec. `month` to „RRRR-MM”, którego dotyczy. */
+export const workerPayments = sqliteTable(
+  "worker_payments",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    workerId: text("worker_id")
+      .notNull()
+      .references(() => workers.id, { onDelete: "cascade" }),
+    kind: text("kind", { enum: ["zaliczka", "wyplata"] }).notNull().default("zaliczka"),
+    month: text("month").notNull(),
+    amountCents: integer("amount_cents").notNull(),
+    paidOn: text("paid_on").notNull(),
+    note: text("note"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("worker_payments_company_month_idx").on(t.companyId, t.month), index("worker_payments_worker_idx").on(t.workerId)],
+);
+
+export const subcontractors = sqliteTable(
+  "subcontractors",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    /** Branża, np. „elektryka”, „hydraulika”. */
+    trade: text("trade"),
+    nip: text("nip"),
+    phone: text("phone"),
+    email: text("email"),
+    notes: text("notes"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("subcontractors_company_idx").on(t.companyId)],
+);
+
+/** Część zlecenia oddana podwykonawcy: zakres i umówiona kwota. Płatności to koszty z subcontract_id. */
+export const subcontracts = sqliteTable(
+  "subcontracts",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    jobId: text("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    subcontractorId: text("subcontractor_id")
+      .notNull()
+      .references(() => subcontractors.id),
+    scope: text("scope").notNull(),
+    /** Umówiona kwota netto. */
+    amountCents: integer("amount_cents").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("subcontracts_job_idx").on(t.jobId), index("subcontracts_subcontractor_idx").on(t.subcontractorId)],
+);
+
+/**
+ * Termin prac przy zleceniu. Kto pracuje: ekipa, pracownik albo podwykonawca.
+ * Bez żadnego z nich termin dotyczy samego właściciela (pakiet Solo albo „sam robię”).
+ */
 export const assignments = sqliteTable(
   "assignments",
   {
@@ -226,9 +341,9 @@ export const assignments = sqliteTable(
     jobId: text("job_id")
       .notNull()
       .references(() => jobs.id, { onDelete: "cascade" }),
-    crewId: text("crew_id")
-      .notNull()
-      .references(() => crews.id, { onDelete: "cascade" }),
+    crewId: text("crew_id").references(() => crews.id, { onDelete: "cascade" }),
+    workerId: text("worker_id").references(() => workers.id, { onDelete: "cascade" }),
+    subcontractorId: text("subcontractor_id").references(() => subcontractors.id, { onDelete: "cascade" }),
     startDate: text("start_date").notNull(),
     endDate: text("end_date").notNull(),
     note: text("note"),
@@ -238,6 +353,8 @@ export const assignments = sqliteTable(
     index("assignments_company_dates_idx").on(t.companyId, t.startDate),
     index("assignments_job_idx").on(t.jobId),
     index("assignments_crew_idx").on(t.crewId),
+    index("assignments_worker_idx").on(t.workerId),
+    index("assignments_subcontractor_idx").on(t.subcontractorId),
   ],
 );
 
@@ -258,9 +375,11 @@ export const costs = sqliteTable(
     /** Kwota netto. */
     amountCents: integer("amount_cents").notNull(),
     incurredOn: text("incurred_on").notNull(),
+    /** Płatność dla podwykonawcy w ramach umówionej pracy. */
+    subcontractId: text("subcontract_id").references(() => subcontracts.id, { onDelete: "set null" }),
     createdAt: createdAt(),
   },
-  (t) => [index("costs_job_idx").on(t.jobId)],
+  (t) => [index("costs_job_idx").on(t.jobId), index("costs_subcontract_idx").on(t.subcontractId)],
 );
 
 export const payments = sqliteTable(
@@ -333,6 +452,8 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   costs: many(costs),
   payments: many(payments),
   events: many(jobEvents),
+  timeEntries: many(timeEntries),
+  subcontracts: many(subcontracts),
 }));
 
 export const quotesRelations = relations(quotes, ({ one, many }) => ({
@@ -350,15 +471,46 @@ export const changeOrdersRelations = relations(changeOrders, ({ one }) => ({
 
 export const crewsRelations = relations(crews, ({ many }) => ({
   assignments: many(assignments),
+  workers: many(workers),
+}));
+
+export const workersRelations = relations(workers, ({ one, many }) => ({
+  crew: one(crews, { fields: [workers.crewId], references: [crews.id] }),
+  timeEntries: many(timeEntries),
+  payments: many(workerPayments),
+  assignments: many(assignments),
+}));
+
+export const timeEntriesRelations = relations(timeEntries, ({ one }) => ({
+  worker: one(workers, { fields: [timeEntries.workerId], references: [workers.id] }),
+  job: one(jobs, { fields: [timeEntries.jobId], references: [jobs.id] }),
+}));
+
+export const workerPaymentsRelations = relations(workerPayments, ({ one }) => ({
+  worker: one(workers, { fields: [workerPayments.workerId], references: [workers.id] }),
+}));
+
+export const subcontractorsRelations = relations(subcontractors, ({ many }) => ({
+  subcontracts: many(subcontracts),
+  assignments: many(assignments),
+}));
+
+export const subcontractsRelations = relations(subcontracts, ({ one, many }) => ({
+  job: one(jobs, { fields: [subcontracts.jobId], references: [jobs.id] }),
+  subcontractor: one(subcontractors, { fields: [subcontracts.subcontractorId], references: [subcontractors.id] }),
+  payments: many(costs),
 }));
 
 export const assignmentsRelations = relations(assignments, ({ one }) => ({
   job: one(jobs, { fields: [assignments.jobId], references: [jobs.id] }),
   crew: one(crews, { fields: [assignments.crewId], references: [crews.id] }),
+  worker: one(workers, { fields: [assignments.workerId], references: [workers.id] }),
+  subcontractor: one(subcontractors, { fields: [assignments.subcontractorId], references: [subcontractors.id] }),
 }));
 
 export const costsRelations = relations(costs, ({ one }) => ({
   job: one(jobs, { fields: [costs.jobId], references: [jobs.id] }),
+  subcontract: one(subcontracts, { fields: [costs.subcontractId], references: [subcontracts.id] }),
 }));
 
 export const paymentsRelations = relations(payments, ({ one }) => ({

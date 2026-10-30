@@ -20,7 +20,9 @@ import {
   VAT_RATES,
   type VatRate,
 } from "@/lib/money";
+import type { DraftLine } from "@/lib/ai-quote";
 import { saveQuote, sendQuote, withdrawQuote, type SaveQuoteResult } from "@/server/actions/quotes";
+import { AiQuotePanel, type AiMode } from "./ai-quote-panel";
 
 export interface QuoteEditorProps {
   jobId: string;
@@ -43,6 +45,7 @@ export interface QuoteEditorProps {
   catalog: { id: string; name: string; unit: Unit; priceCents: number }[];
   suggestedVat: { rate: VatRate; reason: string } | null;
   share: { url: string; phone: string | null; email: string | null };
+  ai: AiMode;
 }
 
 interface EditorLine {
@@ -72,7 +75,7 @@ function toEditorLines(lines: NonNullable<QuoteEditorProps["quote"]>["lines"]): 
   }));
 }
 
-export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, suggestedVat, share }: QuoteEditorProps) {
+export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, suggestedVat, share, ai }: QuoteEditorProps) {
   const locked = quote?.status === "accepted";
   const [lines, setLines] = useState<EditorLine[]>(() => (quote ? toEditorLines(quote.lines) : []));
   const [vatRate, setVatRate] = useState<VatRate>(quote?.vatRate ?? suggestedVat?.rate ?? "8");
@@ -160,6 +163,17 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
     setLines((current) => [...current, { key, name: "", unit: "m2", quantity: "1", price: "", ...line }]);
   }
 
+  /** Pozycje zaproponowane przez AI trafiają na koniec listy; zapisuje się je razem z resztą. */
+  function addDraftLines(draftLines: DraftLine[]) {
+    setLines((current) => [
+      ...current,
+      ...draftLines.map((line) => {
+        addedCount.current += 1;
+        return { key: `new-${addedCount.current}`, name: line.name, unit: line.unit, quantity: line.quantity, price: line.price };
+      }),
+    ]);
+  }
+
   function save() {
     if (invalid) {
       setResult({ ok: false, message: "Popraw zaznaczone pola, zanim zapiszesz." });
@@ -203,6 +217,8 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
         </p>
       ) : null}
 
+      {!locked ? <AiQuotePanel jobId={jobId} mode={ai} onApply={addDraftLines} /> : null}
+
       <form
         onSubmit={(event) => {
           event.preventDefault();
@@ -213,9 +229,12 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
       >
         <section aria-labelledby="quote-lines-title" className="rounded-lg border border-line bg-surface">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-5">
-            <h2 id="quote-lines-title" className="text-lg font-semibold">
-              Zakres prac {quote ? <span className="font-normal text-ink-muted">· oferta nr {quote.number}</span> : null}
-            </h2>
+            <div>
+              <h2 id="quote-lines-title" className="heading text-lg">
+                Zakres prac
+              </h2>
+              {quote ? <p className="text-sm text-ink-muted">Oferta nr {quote.number}</p> : null}
+            </div>
             {quote ? <OfferStatusChip status={quote.status} /> : null}
           </div>
 
@@ -223,7 +242,7 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
             <div>
               <div
                 aria-hidden="true"
-                className="hidden grid-cols-[minmax(0,1fr)_6rem_6.5rem_7.5rem_7.5rem_6.5rem] gap-2 border-b border-line bg-muted px-5 py-2 text-xs font-semibold text-ink-muted lg:grid"
+                className="hidden grid-cols-[minmax(0,1fr)_6rem_6.5rem_7.5rem_7.5rem_6.5rem] gap-2 border-b border-line bg-page px-5 py-2 text-xs font-medium text-ink-muted lg:grid"
               >
                 <span>Pozycja</span>
                 <span>Ilość</span>

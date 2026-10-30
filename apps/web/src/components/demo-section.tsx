@@ -1,3 +1,4 @@
+import { FlaskConical } from "lucide-react";
 import { Demo } from "@/components/demo/demo";
 import { Container, SectionHeading } from "@/components/ui";
 
@@ -8,8 +9,8 @@ export function DemoSection() {
         <SectionHeading
           id="demo-title"
           eyebrow={
-            <span className="inline-flex items-center gap-2 rounded-sm border border-ink bg-surface px-2.5 py-1 text-xs font-semibold tracking-wide uppercase">
-              <span aria-hidden="true" className="size-2 rounded-full bg-accent ring-1 ring-ink/30" />
+            <span className="inline-flex items-center gap-2 rounded-full bg-ink py-1 pr-3 pl-2.5 text-sm font-semibold text-white">
+              <FlaskConical aria-hidden="true" size={15} strokeWidth={2} className="text-accent" />
               Demo na przykładowych danych
             </span>
           }
@@ -19,7 +20,9 @@ export function DemoSection() {
         <div className="mt-10">
           <Demo />
         </div>
-        <p className="mt-4 text-sm text-ink-muted">Dane w demo są przykładowe. Nic nie jest zapisywane ani wysyłane.</p>
+        <p className="mt-4 text-sm text-ink-muted">
+          To demonstracja: wysłanie oferty i akceptacja klienta są tu tylko symulowane. Nic nie jest zapisywane ani wysyłane.
+        </p>
       </Container>
     </section>
   );

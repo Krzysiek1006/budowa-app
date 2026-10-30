@@ -1,11 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Suspense } from "react";
-import { ArrowRight } from "lucide-react";
+import { Suspense, type ReactNode } from "react";
+import { ChevronRight, Plus, Sparkles } from "lucide-react";
+import { AssigneeIcon, assigneeOf } from "@/components/panel/people";
 import { Card, EmptyState, LoadingList, Money, PageHeader, SkeletonBlock } from "@/components/panel/primitives";
+import { RevenueChart } from "@/components/panel/revenue-chart";
 import { buttonClasses } from "@/components/ui";
 import { formatDateLong, formatDateRange, formatDayShort, isoInPoland, weekdayLong } from "@/lib/dates";
+import { plural } from "@/lib/labels";
 import { formatPLN } from "@/lib/money";
+import { formatMonth } from "@/lib/payroll";
+import { planFeatures } from "@/lib/plans";
 import { requireUser } from "@/server/auth";
 import { getDashboard } from "@/server/queries";
 import { todayInPoland } from "@/server/today";
@@ -32,30 +37,39 @@ async function Greeting() {
   return (
     <PageHeader
       eyebrow={`${weekday.charAt(0).toUpperCase()}${weekday.slice(1)}, ${formatDateLong(today)}`}
-      title={`Dzień dobry, ${user.name}`}
+      title={`Dzień dobry, ${user.name.split(" ")[0]}`}
       actions={
-        <Link href="/panel/kalendarz" className={buttonClasses("secondary", "md", "no-underline")}>
-          Kalendarz ekip
-        </Link>
+        <>
+          <Link href="/panel/kalendarz" className={buttonClasses("secondary", "md", "no-underline")}>
+            Kalendarz
+          </Link>
+          <Link href="/panel/zlecenia/nowe" className={buttonClasses("primary", "md", "no-underline")}>
+            <Plus aria-hidden="true" size={18} strokeWidth={2} />
+            Nowe zlecenie
+          </Link>
+        </>
       }
     />
   );
 }
 
-function ItemLink({ href, title, meta, aside }: { href: string; title: string; meta?: string; aside?: React.ReactNode }) {
+function ItemLink({ href, title, meta, aside, lead }: { href: string; title: string; meta?: ReactNode; aside?: ReactNode; lead?: ReactNode }) {
   return (
     <li>
       <Link
         href={href}
-        className="flex items-center justify-between gap-4 rounded-md px-2 py-2.5 no-underline transition-colors hover:bg-muted"
+        className="flex items-center justify-between gap-4 px-4 py-3 no-underline transition-colors hover:bg-page sm:px-5"
       >
-        <span className="min-w-0">
-          <span className="block font-medium text-ink">{title}</span>
-          {meta ? <span className="block text-sm text-ink-muted">{meta}</span> : null}
+        <span className="flex min-w-0 items-center gap-3">
+          {lead}
+          <span className="min-w-0">
+            <span className="block font-medium text-ink">{title}</span>
+            {meta ? <span className="block text-sm text-ink-muted">{meta}</span> : null}
+          </span>
         </span>
         <span className="flex shrink-0 items-center gap-2 text-sm">
           {aside}
-          <ArrowRight aria-hidden="true" size={16} strokeWidth={1.75} className="text-ink-muted" />
+          <ChevronRight aria-hidden="true" size={16} strokeWidth={1.75} className="text-ink-muted" />
         </span>
       </Link>
     </li>
@@ -65,7 +79,8 @@ function ItemLink({ href, title, meta, aside }: { href: string; title: string; m
 async function Dashboard() {
   const user = await requireUser();
   const today = await todayInPoland();
-  const data = await getDashboard(user.company.id, today);
+  const data = await getDashboard(user.company.id, user.company.plan, today);
+  const features = planFeatures(user.company.plan);
   const waitingCount = data.waitingQuotes.length + data.pendingOrders.length;
   const firstSteps = [
     {
@@ -74,105 +89,181 @@ async function Dashboard() {
       meta: "Telefon i adres zobaczy klient na ofercie.",
       done: Boolean(user.company.phone || user.company.address),
     },
-    {
-      href: "/panel/katalog",
-      title: "Ustaw swoje stawki",
-      meta: "Katalog ma przykładowe ceny. Zmień je na swoje.",
-      done: false,
-    },
-    { href: "/panel/ekipy", title: "Dodaj ekipę", meta: "Żeby planować, kto i kiedy pracuje.", done: data.crewCount > 0 },
-    { href: "/panel/zlecenia/nowe", title: "Utwórz pierwsze zlecenie", meta: "Potem wycena i link dla klienta.", done: false },
+    { href: "/panel/katalog", title: "Ustaw swoje stawki", meta: "Katalog ma przykładowe ceny. Zmień je na swoje.", done: false },
+    ...(features.workers
+      ? [{ href: "/panel/pracownicy", title: "Dodaj pracowników", meta: "Ze stawką za godzinę, żeby liczyć wypłaty.", done: data.workerCount > 0 }]
+      : []),
+    { href: "/panel/zlecenia/nowe", title: "Utwórz pierwsze zlecenie", meta: "Potem wycena, także z AI, i link dla klienta.", done: false },
   ];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="space-y-6">
       {data.jobCount === 0 ? (
-        <Card title="Pierwsze kroki" description="Kilka minut i możesz wysłać pierwszą wycenę." className="lg:col-span-2">
-          <ol className="-mx-2 divide-y divide-line">
+        <Card title="Pierwsze kroki" description="Kilka minut i możesz wysłać pierwszą wycenę." flush>
+          <ol className="divide-y divide-line">
             {firstSteps.map((step, index) => (
               <ItemLink
                 key={step.href}
                 href={step.href}
-                title={`${index + 1}. ${step.title}`}
+                title={step.title}
                 meta={step.meta}
-                aside={step.done ? <span className="text-xs font-semibold text-success">gotowe</span> : undefined}
+                lead={
+                  <span
+                    className={`flex size-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
+                      step.done ? "bg-success-soft text-success" : "bg-muted text-ink"
+                    }`}
+                  >
+                    {step.done ? "✓" : index + 1}
+                  </span>
+                }
               />
             ))}
           </ol>
         </Card>
       ) : null}
 
-      <Card title="Dziś na budowach" description={formatDayShort(today)} className="lg:col-span-2">
-        {data.todayAssignments.length ? (
-          <ul className="-mx-2 divide-y divide-line">
-            {data.todayAssignments.map((assignment) => (
-              <ItemLink
-                key={assignment.id}
-                href={`/panel/zlecenia/${assignment.job.id}/plan`}
-                title={`${assignment.crew.name}: ${assignment.job.title}`}
-                meta={[assignment.job.address, formatDateRange(assignment.startDate, assignment.endDate)].filter(Boolean).join(" · ")}
-              />
-            ))}
-          </ul>
+      {/* Wskaźniki: jeden wyróżniony (pieniądze do zebrania), reszta spokojna. */}
+      <div className="grid gap-4 md:grid-cols-12">
+        <Link
+          href="/panel/zlecenia"
+          className="group flex flex-col justify-between rounded-xl bg-accent p-5 text-ink no-underline transition-colors hover:bg-accent-hover md:col-span-6 sm:p-6"
+        >
+          <span className="text-[0.9375rem] font-medium">Do zebrania od klientów</span>
+          <span className="figure mt-3 block text-5xl leading-none">{formatPLN(data.collectableCents)}</span>
+          <span className="mt-3 flex items-center justify-between gap-3 text-sm">
+            <span>
+              {data.collectableJobs
+                ? `${plural(data.collectableJobs, "zaakceptowane zlecenie", "zaakceptowane zlecenia", "zaakceptowanych zleceń")}`
+                : "Wszystko zapłacone"}
+            </span>
+            <ChevronRight aria-hidden="true" size={18} strokeWidth={2} className="transition-transform group-hover:translate-x-0.5" />
+          </span>
+        </Link>
+        <Tile
+          className="md:col-span-3"
+          href="/panel/zlecenia?status=quoted"
+          label="Oferty u klientów"
+          value={formatPLN(data.waitingQuotesCents)}
+          hint={data.waitingQuotes.length ? plural(data.waitingQuotes.length, "oferta czeka", "oferty czekają", "ofert czeka") : "Żadna oferta nie czeka"}
+        />
+        {data.payrollRemainingCents !== null ? (
+          <Tile
+            className="md:col-span-3"
+            href="/panel/pracownicy"
+            label={`Do wypłaty za ${formatMonth(data.month).split(" ")[0]}`}
+            value={formatPLN(data.payrollRemainingCents)}
+            hint={data.payrollWorkers ? plural(data.payrollWorkers, "pracownik", "pracowników", "pracowników") : "Nic do wypłaty"}
+          />
         ) : (
-          <EmptyState title="Na dziś nie ma zaplanowanych prac.">
-            Terminy ekip ustawisz przy zleceniu, w zakładce „Plan”.
-          </EmptyState>
+          <Tile
+            className="md:col-span-3"
+            href="/panel/zlecenia?status=in_progress"
+            label="W realizacji"
+            value={String(data.inProgressCount)}
+            hint={plural(data.inProgressCount, "zlecenie", "zlecenia", "zleceń")}
+          />
         )}
-      </Card>
+      </div>
 
-      <Card title="Czeka na klienta" description={waitingCount ? `${waitingCount} do potwierdzenia` : undefined}>
-        {waitingCount ? (
-          <ul className="-mx-2 divide-y divide-line">
-            {data.waitingQuotes.map((quote) => (
-              <ItemLink
-                key={quote.id}
-                href={`/panel/zlecenia/${quote.job.id}/wycena`}
-                title={quote.job.title}
-                meta={`${quote.job.client.name} · oferta nr ${quote.number}${quote.sentAt ? `, udostępniona ${formatDayShort(isoInPoland(quote.sentAt))}` : ""}`}
-              />
-            ))}
-            {data.pendingOrders.map((order) => (
-              <ItemLink
-                key={order.id}
-                href={`/panel/zlecenia/${order.job.id}/prace-dodatkowe`}
-                title={`Praca dodatkowa: ${order.title}`}
-                meta={`${order.job.client.name} · ${order.job.title}`}
-                aside={<span className="font-semibold tabular-nums">{formatPLN(order.amountCents)}</span>}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-ink-muted">Nic nie czeka na odpowiedź klienta.</p>
-        )}
-      </Card>
+      <div className="grid gap-6 lg:grid-cols-12">
+        <Card title="Dziś na budowach" description={formatDayShort(today)} className="lg:col-span-7" flush>
+          {data.todayAssignments.length ? (
+            <ul className="divide-y divide-line">
+              {data.todayAssignments.map((assignment) => {
+                const who = assigneeOf(assignment);
+                return (
+                  <ItemLink
+                    key={assignment.id}
+                    href={`/panel/zlecenia/${assignment.job.id}/plan`}
+                    lead={<AssigneeIcon kind={who.kind} name={who.name} />}
+                    title={assignment.job.title}
+                    meta={
+                      <>
+                        <span className="font-medium text-ink">{who.name}</span>
+                        {assignment.job.address ? <>, {assignment.job.address}</> : null}
+                        <span className="block">{formatDateRange(assignment.startDate, assignment.endDate)}</span>
+                      </>
+                    }
+                  />
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="px-4 pb-4 sm:px-5">
+              <EmptyState title="Na dziś nie ma zaplanowanych prac.">Terminy ustawisz przy zleceniu, w zakładce „Plan”.</EmptyState>
+            </div>
+          )}
+        </Card>
 
-      <Card title="Nowe zapytania">
-        {data.newJobs.length ? (
-          <ul className="-mx-2 divide-y divide-line">
-            {data.newJobs.map((job) => (
-              <ItemLink
-                key={job.id}
-                href={`/panel/zlecenia/${job.id}/wycena`}
-                title={job.title}
-                meta={`${job.client.name} · ${
-                  job.quote?.status === "draft"
-                    ? "wycena w szkicu, udostępnij ją klientowi"
-                    : job.quote?.status === "rejected"
-                      ? "oferta odrzucona, popraw wycenę"
-                      : "przygotuj wycenę"
-                }`}
-              />
-            ))}
-          </ul>
-        ) : (
-          <p className="text-sm text-ink-muted">Brak nowych zapytań bez wyceny.</p>
-        )}
-      </Card>
+        <Card title="Wpłaty od klientów" description="Ostatnie 6 miesięcy, kwoty brutto w złotych" className="lg:col-span-5">
+          <RevenueChart data={data.revenue} current={data.month} />
+        </Card>
+      </div>
 
-      <Card title="Do rozliczenia" description="Zakończone zlecenia, które nie są jeszcze w całości opłacone." className="lg:col-span-2">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card title="Czeka na klienta" description={waitingCount ? plural(waitingCount, "sprawa", "sprawy", "spraw") : undefined} flush>
+          {waitingCount ? (
+            <ul className="divide-y divide-line">
+              {data.waitingQuotes.map((quote) => (
+                <ItemLink
+                  key={quote.id}
+                  href={`/panel/zlecenia/${quote.job.id}/wycena`}
+                  title={quote.job.title}
+                  meta={`${quote.job.client.name}, oferta nr ${quote.number}${
+                    quote.sentAt ? ` z ${formatDayShort(isoInPoland(quote.sentAt))}` : ""
+                  }`}
+                />
+              ))}
+              {data.pendingOrders.map((order) => (
+                <ItemLink
+                  key={order.id}
+                  href={`/panel/zlecenia/${order.job.id}/prace-dodatkowe`}
+                  title={`Praca dodatkowa: ${order.title}`}
+                  meta={`${order.job.client.name}, ${order.job.title}`}
+                  aside={<span className="font-semibold tabular-nums">{formatPLN(order.amountCents)}</span>}
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">Nic nie czeka na odpowiedź klienta.</p>
+          )}
+        </Card>
+
+        <Card title="Nowe zapytania" flush>
+          {data.newJobs.length ? (
+            <ul className="divide-y divide-line">
+              {data.newJobs.map((job) => (
+                <ItemLink
+                  key={job.id}
+                  href={`/panel/zlecenia/${job.id}/wycena`}
+                  title={job.title}
+                  meta={`${job.client.name}: ${
+                    job.quote?.status === "draft"
+                      ? "wycena w szkicu, udostępnij ją klientowi"
+                      : job.quote?.status === "rejected"
+                        ? "oferta odrzucona, popraw wycenę"
+                        : "przygotuj wycenę"
+                  }`}
+                  aside={
+                    job.quote ? undefined : (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-ink">
+                        <Sparkles aria-hidden="true" size={12} strokeWidth={2} />
+                        AI
+                      </span>
+                    )
+                  }
+                />
+              ))}
+            </ul>
+          ) : (
+            <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">Brak nowych zapytań bez wyceny.</p>
+          )}
+        </Card>
+      </div>
+
+      <Card title="Do rozliczenia" description="Zakończone zlecenia, które nie są jeszcze w całości opłacone." flush>
         {data.unpaid.length ? (
-          <ul className="-mx-2 divide-y divide-line">
+          <ul className="divide-y divide-line">
             {data.unpaid.map((job) => (
               <ItemLink
                 key={job.id}
@@ -189,10 +280,22 @@ async function Dashboard() {
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-ink-muted">Wszystkie zakończone zlecenia są opłacone.</p>
+          <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">Wszystkie zakończone zlecenia są opłacone.</p>
         )}
       </Card>
     </div>
   );
 }
 
+function Tile({ href, label, value, hint, className = "" }: { href: string; label: string; value: string; hint: string; className?: string }) {
+  return (
+    <Link
+      href={href}
+      className={`group flex flex-col justify-between rounded-xl border border-line bg-surface p-5 no-underline transition-colors hover:border-line-strong/50 ${className}`}
+    >
+      <span className="text-[0.9375rem] text-ink-muted">{label}</span>
+      <span className="figure mt-3 block text-3xl leading-none text-ink">{value}</span>
+      <span className="mt-3 text-sm text-ink-muted">{hint}</span>
+    </Link>
+  );
+}

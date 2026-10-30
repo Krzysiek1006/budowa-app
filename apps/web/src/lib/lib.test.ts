@@ -12,9 +12,12 @@ import {
   rangesOverlap,
   workingDays,
 } from "./dates.ts";
+import { buildQuoteRequestText, exampleDraft, normalizeDraft } from "./ai-quote.ts";
 import { jobFinancials } from "./job-math.ts";
 import { plural } from "./labels.ts";
 import { normalizeNip } from "./nip.ts";
+import { addMonths, earningsCents, formatHours, formatMonth, monthRange, parseHoursToMinutes, summarizeMonth } from "./payroll.ts";
+import { planFeatures } from "./plans.ts";
 import {
   amountInputValue,
   formatPLN,
@@ -25,6 +28,8 @@ import {
   quantityInputValue,
   quoteTotals,
   totalsFromNet,
+  formatCompact,
+  niceCeiling,
 } from "./money.ts";
 
 const NBSP = " ";
@@ -160,4 +165,155 @@ test("NIP: suma kontrolna, kreski, spacje i prefiks PL", () => {
   assert.equal(normalizeNip("1234563219"), null);
   assert.equal(normalizeNip("123456321"), null);
   assert.equal(normalizeNip("abcdefghij"), null);
+});
+
+test("godziny: wpisywanie i wyświetlanie", () => {
+  assert.equal(parseHoursToMinutes("8"), 480);
+  assert.equal(parseHoursToMinutes("7,5"), 450);
+  assert.equal(parseHoursToMinutes("7.25"), 435);
+  assert.equal(parseHoursToMinutes("7:30"), 450);
+  assert.equal(parseHoursToMinutes("8 h"), 480);
+  assert.equal(parseHoursToMinutes("0"), null);
+  assert.equal(parseHoursToMinutes("25"), null);
+  assert.equal(parseHoursToMinutes("abc"), null);
+  assert.equal(formatHours(480), `8${NBSP}h`);
+  assert.equal(formatHours(450), `7,5${NBSP}h`);
+  assert.equal(formatHours(8550), `142,5${NBSP}h`);
+  assert.equal(formatHours(470), `7${NBSP}h 50${NBSP}min`);
+});
+
+test("miesiące: przesuwanie, zakres i nazwa", () => {
+  assert.equal(addMonths("2026-11", 1), "2026-12");
+  assert.equal(addMonths("2026-12", 1), "2027-01");
+  assert.equal(addMonths("2026-01", -1), "2025-12");
+  assert.deepEqual(monthRange("2026-02"), { start: "2026-02-01", end: "2026-02-28" });
+  assert.deepEqual(monthRange("2028-02"), { start: "2028-02-01", end: "2028-02-29" });
+  assert.equal(formatMonth("2026-11"), "listopad 2026");
+});
+
+test("wypłata pracownika: godziny razy stawka minus zaliczki", () => {
+  // 20 dni po 8 h i jeden dzień 7,5 h, stawka 35 zł, zmiana stawki na 40 zł w ostatnim tygodniu.
+  const entries = [
+    ...Array.from({ length: 15 }, () => ({ minutes: 480, hourlyRateCents: 3500 })),
+    ...Array.from({ length: 5 }, () => ({ minutes: 480, hourlyRateCents: 4000 })),
+    { minutes: 450, hourlyRateCents: 4000 },
+  ];
+  const month = summarizeMonth(entries, [
+    { kind: "zaliczka", amountCents: 100_000 },
+    { kind: "zaliczka", amountCents: 50_000 },
+  ]);
+  assert.equal(month.minutes, 20 * 480 + 450);
+  assert.equal(month.earnedCents, 15 * 8 * 3500 + 5 * 8 * 4000 + 7.5 * 4000);
+  assert.equal(month.advancesCents, 150_000);
+  assert.equal(month.remainingCents, month.earnedCents - 150_000);
+
+  const settled = summarizeMonth(entries, [
+    { kind: "zaliczka", amountCents: 150_000 },
+    { kind: "wyplata", amountCents: month.remainingCents },
+  ]);
+  assert.equal(settled.remainingCents, 0);
+  // 20 minut po 35 zł to 11,666… zł: zaokrąglamy raz, na końcu.
+  assert.equal(earningsCents([{ minutes: 20, hourlyRateCents: 3500 }, { minutes: 20, hourlyRateCents: 3500 }]), 2333);
+});
+
+test("rozliczenie: robocizna i podwykonawcy obniżają wynik", () => {
+  const f = jobFinancials({
+    quote: { vatRate: "23", status: "accepted", lines: [{ quantityMilli: 1000, unitPriceCents: 1_000_000 }] },
+    changeOrders: [],
+    payments: [],
+    costs: [{ amountCents: 200_000 }, { amountCents: 150_000 }],
+    laborCents: 120_000,
+    subcontracts: [
+      { amountCents: 300_000, paidCents: 150_000 },
+      { amountCents: 50_000, paidCents: 80_000 },
+    ],
+  });
+  assert.equal(f.laborCents, 120_000);
+  assert.equal(f.subcontractsUnpaidCents, 150_000);
+  assert.equal(f.totalCostCents, 350_000 + 120_000 + 150_000);
+  assert.equal(f.marginCents, 1_000_000 - 620_000);
+  assert.equal(f.marginPercent, 38);
+});
+
+test("pakiety: co jest w którym", () => {
+  assert.deepEqual(planFeatures("solo"), { workers: false, crews: false, subcontractors: false });
+  assert.deepEqual(planFeatures("zespol"), { workers: true, crews: false, subcontractors: false });
+  assert.deepEqual(planFeatures("firma"), { workers: true, crews: true, subcontractors: true });
+});
+
+test("krótkie kwoty i oś wykresu", () => {
+  assert.equal(formatCompact(0), "0");
+  assert.equal(formatCompact(80_000), "800");
+  assert.equal(formatCompact(450_000), `4,5${NBSP}tys.`);
+  assert.equal(formatCompact(1_200_000), `12${NBSP}tys.`);
+  assert.equal(formatCompact(123_000_000), `1,2${NBSP}mln`);
+  assert.equal(niceCeiling(0), 100_000);
+  assert.equal(niceCeiling(430_000), 500_000);
+  assert.equal(niceCeiling(1_100_000), 2_000_000);
+  assert.equal(niceCeiling(2_400_000), 2_500_000);
+});
+
+const CATALOG = [
+  { id: "p1", name: "Malowanie ścian, 2 warstwy", unit: "m2" as const, priceCents: 2400 },
+  { id: "p2", name: "Gładź gipsowa na ścianach", unit: "m2" as const, priceCents: 4500 },
+  { id: "p3", name: "Zabezpieczenie podłóg i mebli, sprzątanie", unit: "ryczalt" as const, priceCents: 35000 },
+];
+
+test("wycena AI: ceny i jednostki z katalogu, złe pozycje odpadają", () => {
+  const draft = normalizeDraft(
+    {
+      summary: "  Malowanie salonu i przedpokoju.  ",
+      lines: [
+        // Model podał inną cenę i jednostkę, ale wskazał pozycję z katalogu: wygrywa katalog.
+        { name: "Malowanie ścian w salonie", unit: "mb", quantity: 52.5, unitPriceNet: 30, catalogItemId: "p1", note: "  ze zdjęć, do zmierzenia " },
+        { name: "Demontaż listew", unit: "mb", quantity: 18, unitPriceNet: 8.5, catalogItemId: null, note: null },
+        { name: "Pozycja z nieznanym id", unit: "szt", quantity: 2, unitPriceNet: 100, catalogItemId: "nie-ma", note: null },
+        { name: "Zero", unit: "m2", quantity: 0, unitPriceNet: 10, catalogItemId: null, note: null },
+        { name: "Ujemna cena", unit: "m2", quantity: 1, unitPriceNet: -5, catalogItemId: null, note: null },
+        { name: "   ", unit: "m2", quantity: 1, unitPriceNet: 5, catalogItemId: null, note: null },
+      ],
+      assumptions: ["Dwie warstwy farby.", "  "],
+      questions: ["Kto kupuje farbę?"],
+    },
+    CATALOG,
+  );
+  assert.equal(draft.summary, "Malowanie salonu i przedpokoju.");
+  assert.equal(draft.lines.length, 3);
+  assert.deepEqual(draft.lines[0], {
+    key: "ai-1",
+    name: "Malowanie ścian w salonie",
+    unit: "m2",
+    quantity: "52,5",
+    price: "24",
+    fromCatalog: true,
+    note: "ze zdjęć, do zmierzenia",
+  });
+  assert.equal(draft.lines[1].price, "8,50");
+  assert.equal(draft.lines[1].fromCatalog, false);
+  assert.equal(draft.lines[2].fromCatalog, false);
+  assert.deepEqual(draft.assumptions, ["Dwie warstwy farby."]);
+});
+
+test("wycena AI: zapytanie zawiera zlecenie, opis i katalog z id", () => {
+  const text = buildQuoteRequestText({
+    description: "Pomalować salon 4 x 5 m, wysokość 2,6 m.",
+    photoCount: 2,
+    catalog: CATALOG,
+    job: { title: "Malowanie salonu", propertyType: "flat", usableArea: 48, notes: null },
+  });
+  assert.match(text, /Zlecenie: Malowanie salonu/);
+  assert.match(text, /mieszkanie, powierzchnia użytkowa 48 m²/);
+  assert.match(text, /Zdjęcia: 2/);
+  assert.match(text, /4 x 5 m/);
+  assert.match(text, /id: p1 \| Malowanie ścian, 2 warstwy \| m² \| 24,00/);
+});
+
+test("wycena AI: przykład bez klucza dobiera pozycje z katalogu po opisie", () => {
+  const draft = exampleDraft(CATALOG, "Gładź i malowanie ścian w dwóch pokojach");
+  assert.deepEqual(
+    draft.lines.map((line) => line.name),
+    ["Malowanie ścian, 2 warstwy", "Gładź gipsowa na ścianach"],
+  );
+  assert.ok(draft.lines.every((line) => line.fromCatalog));
+  assert.match(draft.summary, /bez AI/);
 });

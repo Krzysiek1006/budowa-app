@@ -13,10 +13,17 @@ import {
   priceItems,
   quoteLines,
   quotes,
+  subcontractors,
+  subcontracts,
+  timeEntries,
+  workerPayments,
+  workers,
 } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { addDays, isoInPoland } from "@/lib/dates";
+import { addDays, eachDay, isoInPoland, isWeekend, polishHoliday, type ISODate } from "@/lib/dates";
 import type { Unit } from "@/lib/labels";
+import { monthOf } from "@/lib/payroll";
+import type { Plan } from "@/lib/plans";
 import { newId, newPublicToken } from "./ids";
 
 /** Przykładowe stawki netto do katalogu. Do zmiany przez firmę. */
@@ -44,23 +51,74 @@ export async function addStarterPriceList(companyId: string) {
 
 type Line = { name: string; unit: Unit; qty: number; price: number };
 
+type Who = { crewId?: string; workerId?: string; subcontractorId?: string };
+
 /**
- * Wypełnia firmę przykładowymi danymi: ekipy, klienci, zlecenia w różnych etapach.
+ * Wypełnia firmę przykładowymi danymi: klienci i zlecenia w różnych etapach, a zależnie od pakietu
+ * pracownicy z godzinami i zaliczkami, ekipy i podwykonawcy.
  * Terminy liczone od dzisiaj, żeby pulpit i kalendarz od razu coś pokazywały.
  */
-export async function addSampleData(companyId: string, today: Date = new Date()) {
+export async function addSampleData(companyId: string, plan: Plan = "firma", today: Date = new Date()) {
   const db = await getDb();
   // Dzisiejsza data w Polsce, a nie w strefie serwera (na hostingu często UTC).
   const base = isoInPoland(today);
   const day = (offset: number) => addDays(base, offset);
   const ago = (days: number) => new Date(today.getTime() - days * 86_400_000);
 
-  const crewIds = { e1: newId(), e2: newId(), kamil: newId() };
-  await db.insert(crews).values([
-    { id: crewIds.e1, companyId, name: "Ekipa 1", members: "Marek, Tomasz" },
-    { id: crewIds.e2, companyId, name: "Ekipa 2", members: "Oleh, Paweł, Wiktor" },
-    { id: crewIds.kamil, companyId, name: "Kamil", members: "Kamil, montaż klimatyzacji" },
-  ]);
+  // ---------- Ludzie: ekipy, pracownicy, podwykonawcy ----------
+  const crewIds = { e1: newId(), e2: newId() };
+  if (plan === "firma") {
+    await db.insert(crews).values([
+      { id: crewIds.e1, companyId, name: "Ekipa 1", members: "Malowanie i gładzie", phone: "600 100 001" },
+      { id: crewIds.e2, companyId, name: "Ekipa 2", members: "Łazienki i płytki", phone: "600 100 002" },
+    ]);
+  }
+  const workerIds = { marek: newId(), tomasz: newId(), oleh: newId(), pawel: newId(), wiktor: newId(), kamil: newId() };
+  const workerRows = [
+    { id: workerIds.marek, name: "Marek Lis", trade: "malarz, brygadzista", rate: 4000, crew: crewIds.e1 },
+    { id: workerIds.tomasz, name: "Tomasz Bąk", trade: "pomocnik", rate: 2800, crew: crewIds.e1 },
+    { id: workerIds.oleh, name: "Oleh Kowal", trade: "glazurnik, brygadzista", rate: 4200, crew: crewIds.e2 },
+    { id: workerIds.pawel, name: "Paweł Sowa", trade: "glazurnik", rate: 3800, crew: crewIds.e2 },
+    ...(plan === "firma" ? [{ id: workerIds.wiktor, name: "Wiktor Hryn", trade: "pomocnik", rate: 2700, crew: crewIds.e2 }] : []),
+    ...(plan === "zespol" ? [{ id: workerIds.kamil, name: "Kamil Wróbel", trade: "montaż klimatyzacji", rate: 4500, crew: null }] : []),
+  ];
+  if (plan !== "solo") {
+    await db.insert(workers).values(
+      workerRows.map((worker) => ({
+        id: worker.id,
+        companyId,
+        name: worker.name,
+        trade: worker.trade,
+        hourlyRateCents: worker.rate,
+        crewId: plan === "firma" ? worker.crew : null,
+      })),
+    );
+  }
+  const subIds = { klima: newId(), elektro: newId() };
+  if (plan === "firma") {
+    await db.insert(subcontractors).values([
+      { id: subIds.klima, companyId, name: "Klima-Serwis Kamil Wróbel", trade: "klimatyzacja", phone: "600 200 001", notes: "Dane przykładowe." },
+      { id: subIds.elektro, companyId, name: "Elektro-Max", trade: "elektryka", phone: "600 200 002", email: "biuro@example.com", notes: "Dane przykładowe." },
+    ]);
+  }
+
+  /** Termin prac: w pakiecie Solo sam właściciel, w pozostałych podane osoby. */
+  async function schedule(jobId: string, start: ISODate, end: ISODate, who: { firma: Who[]; zespol: Who[] }) {
+    const list: Who[] = plan === "solo" ? [{}] : who[plan];
+    if (!list.length) return;
+    await db.insert(assignments).values(
+      list.map((person) => ({
+        id: newId(),
+        companyId,
+        jobId,
+        crewId: person.crewId ?? null,
+        workerId: person.workerId ?? null,
+        subcontractorId: person.subcontractorId ?? null,
+        startDate: start,
+        endDate: end,
+      })),
+    );
+  }
 
   const clientRows = [
     { key: "nowak", name: "Anna Nowak", phone: "600 000 001", email: "anna.nowak@example.com", address: "ul. Klonowa 7/12, Wrocław" },
@@ -224,12 +282,26 @@ export async function addSampleData(companyId: string, today: Date = new Date())
       decidedIp: "przykład",
     },
   ]);
-  await db.insert(assignments).values({ id: newId(), companyId, jobId: bathroom, crewId: crewIds.e2, startDate: day(-2), endDate: day(2) });
+  await schedule(bathroom, day(-2), day(2), {
+    firma: [{ crewId: crewIds.e2 }],
+    zespol: [{ workerId: workerIds.oleh }, { workerId: workerIds.pawel }],
+  });
   await db.insert(payments).values({ id: newId(), companyId, jobId: bathroom, kind: "zaliczka", method: "przelew", amountCents: 200000, paidOn: day(-7) });
-  await db.insert(costs).values([
-    { id: newId(), companyId, jobId: bathroom, name: "Fuga i silikon", category: "materialy", amountCents: 34000, incurredOn: day(-1) },
-    { id: newId(), companyId, jobId: bathroom, name: "Dniówki Ekipy 2", category: "robocizna", amountCents: 315000, incurredOn: day(0) },
-  ]);
+  await db.insert(costs).values({ id: newId(), companyId, jobId: bathroom, name: "Fuga i silikon", category: "materialy", amountCents: 34000, incurredOn: day(-1) });
+  if (plan === "solo") {
+    await db.insert(costs).values({ id: newId(), companyId, jobId: bathroom, name: "Pomocnik na 2 dni", category: "robocizna", amountCents: 60000, incurredOn: day(0) });
+  }
+  if (plan === "firma") {
+    await db.insert(subcontracts).values({
+      id: newId(),
+      companyId,
+      jobId: bathroom,
+      subcontractorId: subIds.elektro,
+      scope: "Podłączenie oświetlenia i gniazd",
+      amountCents: 90000,
+    });
+    await schedule(bathroom, day(1), day(1), { firma: [{ subcontractorId: subIds.elektro }], zespol: [] });
+  }
 
   // 3. Zaakceptowane i zaplanowane na ten tydzień.
   const walls = await addJob({
@@ -247,7 +319,10 @@ export async function addSampleData(companyId: string, today: Date = new Date())
     depositCents: 100000,
     events: [{ message: "Oferta zaakceptowana przez klienta.", daysAgo: 4, client: true }],
   });
-  await db.insert(assignments).values({ id: newId(), companyId, jobId: walls, crewId: crewIds.e1, startDate: day(0), endDate: day(3) });
+  await schedule(walls, plan === "solo" ? day(3) : day(0), plan === "solo" ? day(6) : day(3), {
+    firma: [{ crewId: crewIds.e1 }],
+    zespol: [{ workerId: workerIds.marek }, { workerId: workerIds.tomasz }],
+  });
   await db.insert(payments).values({ id: newId(), companyId, jobId: walls, kind: "zadatek", method: "blik", amountCents: 100000, paidOn: day(-3) });
 
   // 4. Klatka schodowa we wspólnocie, przyszły tydzień.
@@ -263,7 +338,10 @@ export async function addSampleData(companyId: string, today: Date = new Date())
       { name: "Szpachlowanie ubytków", unit: "m2", qty: 40, price: 12 },
     ],
   });
-  await db.insert(assignments).values({ id: newId(), companyId, jobId: stairs, crewId: crewIds.e1, startDate: day(6), endDate: day(7) });
+  await schedule(stairs, plan === "solo" ? day(7) : day(6), plan === "solo" ? day(8) : day(7), {
+    firma: [{ crewId: crewIds.e1 }],
+    zespol: [{ workerId: workerIds.marek }],
+  });
 
   // 5. Zakończone, czeka na dopłatę.
   const aircon = await addJob({
@@ -279,9 +357,33 @@ export async function addSampleData(companyId: string, today: Date = new Date())
       { name: "Instalacja chłodnicza, dodatkowy metr", unit: "mb", qty: 6, price: 90 },
     ],
   });
-  await db.insert(assignments).values({ id: newId(), companyId, jobId: aircon, crewId: crewIds.kamil, startDate: day(-3), endDate: day(-3) });
+  await schedule(aircon, day(-3), day(-3), {
+    firma: [{ subcontractorId: subIds.klima }],
+    zespol: [{ workerId: workerIds.kamil }],
+  });
   await db.insert(payments).values({ id: newId(), companyId, jobId: aircon, kind: "zaliczka", method: "przelew", amountCents: 150000, paidOn: day(-10) });
   await db.insert(costs).values({ id: newId(), companyId, jobId: aircon, name: "Rury, izolacja, wsporniki", category: "materialy", amountCents: 41000, incurredOn: day(-4) });
+  if (plan === "firma") {
+    const subcontractId = newId();
+    await db.insert(subcontracts).values({
+      id: subcontractId,
+      companyId,
+      jobId: aircon,
+      subcontractorId: subIds.klima,
+      scope: "Montaż i uruchomienie 2 klimatyzatorów",
+      amountCents: 160000,
+    });
+    await db.insert(costs).values({
+      id: newId(),
+      companyId,
+      jobId: aircon,
+      name: "Klima-Serwis Kamil Wróbel: montaż i uruchomienie 2 klimatyzatorów",
+      category: "podwykonawca",
+      amountCents: 80000,
+      incurredOn: day(-3),
+      subcontractId,
+    });
+  }
 
   // 6. Nowe zapytanie bez wyceny.
   await addJob({
@@ -294,4 +396,44 @@ export async function addSampleData(companyId: string, today: Date = new Date())
   });
 
   await db.update(companies).set({ nextOfferNumber: offerNumber }).where(eq(companies.id, companyId));
+
+  if (plan === "solo") return;
+
+  // ---------- Godziny od początku miesiąca i zaliczki ----------
+  const month = monthOf(base);
+  const workdays = eachDay(`${month}-01`, base).filter((date) => !isWeekend(date) && !polishHoliday(date));
+  const inRange = (date: ISODate, start: ISODate, end: ISODate) => date >= start && date <= end;
+  const crewTwo = [workerIds.oleh, workerIds.pawel, workerIds.wiktor];
+  const crewOne = [workerIds.marek, workerIds.tomasz];
+  const entries: (typeof timeEntries.$inferInsert)[] = [];
+  for (const worker of workerRows) {
+    for (const date of workdays) {
+      let jobId: string | null = null;
+      if (crewTwo.includes(worker.id) && inRange(date, day(-2), day(2))) jobId = bathroom;
+      if (crewOne.includes(worker.id) && inRange(date, day(0), day(3))) jobId = walls;
+      if (worker.id === workerIds.kamil) {
+        // Kamil przychodzi tylko na montaż klimatyzacji.
+        if (date !== day(-3)) continue;
+        jobId = aircon;
+      }
+      entries.push({
+        id: newId(),
+        companyId,
+        workerId: worker.id,
+        jobId,
+        workDate: date,
+        // W piątki krócej.
+        minutes: new Date(`${date}T12:00:00`).getDay() === 5 ? 420 : 480,
+        hourlyRateCents: worker.rate,
+        note: jobId ? null : "Wcześniejsze zlecenia",
+      });
+    }
+  }
+  if (entries.length) await db.insert(timeEntries).values(entries);
+  const advanceDay = workdays[Math.min(9, workdays.length - 1)] ?? base;
+  await db.insert(workerPayments).values([
+    { id: newId(), companyId, workerId: workerIds.marek, kind: "zaliczka", month, amountCents: 150000, paidOn: advanceDay },
+    { id: newId(), companyId, workerId: workerIds.oleh, kind: "zaliczka", month, amountCents: 100000, paidOn: advanceDay },
+    { id: newId(), companyId, workerId: workerIds.pawel, kind: "zaliczka", month, amountCents: 80000, paidOn: advanceDay },
+  ]);
 }

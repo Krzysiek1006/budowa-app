@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { CircleCheck, Mail, Phone, TriangleAlert } from "lucide-react";
-import { ChangeOrderStatusChip, Money, SkeletonBlock } from "@/components/panel/primitives";
+import { CircleCheck, Mail, MapPin, Phone, TriangleAlert } from "lucide-react";
+import { Avatar, ChangeOrderStatusChip, Chip, Money, PaidBar, SkeletonBlock, type ChipTone } from "@/components/panel/primitives";
+import { buttonClasses } from "@/components/ui";
 import { addDays, formatDateLong, formatDateRange, formatDateTime, isoInPoland } from "@/lib/dates";
 import { unitLabel, vatLabel, type DecisionStatus, type JobStatus, type Unit } from "@/lib/labels";
 import { formatPLN, formatQuantity, lineNetCents, totalsFromNet } from "@/lib/money";
+import { brand } from "@/content/brand";
 import { getClientPortal } from "@/server/queries";
 import { AcceptQuoteForm, DecideChangeOrderForm, PrintButton, RejectQuoteForm } from "./portal-forms";
 
@@ -35,21 +37,21 @@ export default function ClientPortalPage({ params }: { params: Params }) {
 }
 
 /** Status opisany z perspektywy klienta. Szkic oferty klient widzi jako „w przygotowaniu”. */
-function clientStatus(jobStatus: JobStatus, quoteStatus: DecisionStatus | undefined) {
+function clientStatus(jobStatus: JobStatus, quoteStatus: DecisionStatus | undefined): { label: string; tone: ChipTone } {
   switch (jobStatus) {
     case "in_progress":
-      return "prace w toku";
+      return { label: "prace w toku", tone: "accent" };
     case "done":
-      return "prace zakończone";
+      return { label: "prace zakończone", tone: "success" };
     case "settled":
-      return "zlecenie rozliczone";
+      return { label: "zlecenie rozliczone", tone: "muted" };
     case "accepted":
-      return "oferta zaakceptowana";
+      return { label: "oferta zaakceptowana", tone: "info" };
     default:
-      if (quoteStatus === "sent") return "oferta czeka na Twoją decyzję";
-      if (quoteStatus === "accepted") return "oferta zaakceptowana";
-      if (quoteStatus === "rejected") return "oferta nieprzyjęta";
-      return "oferta w przygotowaniu";
+      if (quoteStatus === "sent") return { label: "oferta czeka na Twoją decyzję", tone: "warning" };
+      if (quoteStatus === "accepted") return { label: "oferta zaakceptowana", tone: "info" };
+      if (quoteStatus === "rejected") return { label: "oferta nieprzyjęta", tone: "danger" };
+      return { label: "oferta w przygotowaniu", tone: "neutral" };
   }
 }
 
@@ -57,11 +59,11 @@ function quantityText(unit: Unit, quantityMilli: number) {
   return unit === "ryczalt" ? "ryczałt" : `${formatQuantity(quantityMilli)} ${unitLabel[unit]}`;
 }
 
-function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+function Section({ title, children, aside, id }: { title: string; children: ReactNode; aside?: ReactNode; id?: string }) {
   return (
-    <section className="rounded-lg border border-line bg-surface print:break-inside-avoid print:border-ink/30">
+    <section id={id} className="scroll-mt-4 rounded-lg border border-line bg-surface print:break-inside-avoid print:border-ink/30">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-6">
-        <h2 className="text-lg font-semibold">{title}</h2>
+        <h2 className="heading text-lg">{title}</h2>
         {aside}
       </div>
       <div className="px-4 py-4 sm:px-6">{children}</div>
@@ -77,14 +79,18 @@ async function Portal({ params }: { params: Params }) {
   const vatRate = quote?.vatRate ?? "8";
   const validUntil = quote?.sentAt ? addDays(isoInPoland(quote.sentAt), quote.validDays) : null;
   const offerLabel = quote ? `ofertę nr ${quote.number} na kwotę ${formatPLN(f.quote.grossCents)} brutto` : "";
+  const status = clientStatus(job.status, quote?.status);
 
   return (
     <>
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
-          <div>
-            <p className="heading text-xl">{company.name}</p>
-            {company.address ? <p className="text-sm text-ink-muted">{company.address}</p> : null}
+          <div className="flex min-w-0 items-center gap-3">
+            <Avatar name={company.name} className="size-11 text-base print:hidden" />
+            <div className="min-w-0">
+              <p className="heading text-xl leading-tight">{company.name}</p>
+              {company.address ? <p className="text-sm text-ink-muted">{company.address}</p> : null}
+            </div>
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
             {company.phone ? (
@@ -107,10 +113,33 @@ async function Portal({ params }: { params: Params }) {
         <div>
           <p className="text-sm text-ink-muted">Zlecenie dla: {job.client.name}</p>
           <h1 className="heading mt-1 text-3xl">{job.title}</h1>
-          <p className="mt-1 text-ink-muted">
-            {[job.address, `Status: ${clientStatus(job.status, quote?.status)}`].filter(Boolean).join(" · ")}
-          </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-ink-muted">
+            <Chip tone={status.tone}>
+              <span className="sr-only">Status: </span>
+              {status.label}
+            </Chip>
+            {job.address ? (
+              <span className="inline-flex items-center gap-1.5">
+                <MapPin aria-hidden="true" size={15} strokeWidth={1.75} />
+                {job.address}
+              </span>
+            ) : null}
+          </div>
         </div>
+
+        {/* Najważniejsze od razu na górze: kwota i przejście do akceptacji. */}
+        {quote?.status === "sent" ? (
+          <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg bg-ink p-5 text-white print:hidden">
+            <div>
+              <p className="text-sm text-white/70">Oferta nr {quote.number}, do zapłaty brutto</p>
+              <p className="figure mt-1 text-4xl">{formatPLN(f.quote.grossCents)}</p>
+              {validUntil ? <p className="mt-1.5 text-sm text-white/70">Ważna do {formatDateLong(validUntil)}</p> : null}
+            </div>
+            <a href="#akceptacja" className={buttonClasses("accent", "lg", "no-underline")}>
+              Przejdź do akceptacji
+            </a>
+          </div>
+        ) : null}
 
         {quote ? (
           <Section
@@ -185,8 +214,11 @@ async function Portal({ params }: { params: Params }) {
             {quote.terms ? <p className="mt-4 rounded-md bg-page p-3 text-sm whitespace-pre-line">{quote.terms}</p> : null}
 
             {quote.status === "sent" ? (
-              <div className="mt-6 space-y-6 border-t border-line pt-6 print:hidden">
-                {validUntil ? <p className="text-sm text-ink-muted">Oferta jest ważna do {formatDateLong(validUntil)}.</p> : null}
+              <div id="akceptacja" className="mt-6 scroll-mt-4 space-y-6 border-t border-line pt-6 print:hidden">
+                <div>
+                  <h3 className="heading text-lg">Akceptacja oferty</h3>
+                  {validUntil ? <p className="text-sm text-ink-muted">Oferta jest ważna do {formatDateLong(validUntil)}.</p> : null}
+                </div>
                 <AcceptQuoteForm token={job.clientToken} offerLabel={offerLabel} />
                 <details className="rounded-md border border-line p-4">
                   <summary className="cursor-pointer font-semibold">Nie akceptujesz oferty?</summary>
@@ -282,15 +314,17 @@ async function Portal({ params }: { params: Params }) {
                 <dd className="text-lg font-semibold tabular-nums">{formatPLN(Math.max(0, f.remainingCents))}</dd>
               </div>
             </dl>
+            {f.value.grossCents > 0 ? <PaidBar paidCents={f.paidCents} totalCents={f.value.grossCents} className="mt-4" /> : null}
           </Section>
         ) : null}
 
         {job.events.length ? (
           <Section title="Historia">
-            <ol className="space-y-2 text-sm">
+            <ol className="space-y-3 text-sm">
               {job.events.map((event) => (
-                <li key={event.id}>
-                  <span className="text-ink-muted tabular-nums">{formatDateTime(event.createdAt)}</span> · {event.message}
+                <li key={event.id} className="grid gap-0.5 sm:grid-cols-[9.5rem_minmax(0,1fr)] sm:gap-4">
+                  <span className="text-ink-muted tabular-nums">{formatDateTime(event.createdAt)}</span>
+                  <span>{event.message}</span>
                 </li>
               ))}
             </ol>
@@ -310,8 +344,8 @@ async function Portal({ params }: { params: Params }) {
 
       <footer className="border-t border-line">
         <div className="mx-auto max-w-3xl px-4 py-6 text-xs text-ink-muted sm:px-6">
-          {[company.name, company.address, company.nip ? `NIP ${company.nip}` : null].filter(Boolean).join(" · ")}
-          <p className="mt-1">Strona zlecenia przygotowana w programie BUDOWA.</p>
+          {[company.name, company.address, company.nip ? `NIP ${company.nip}` : null].filter(Boolean).join(", ")}
+          <p className="mt-1">Strona zlecenia przygotowana w programie {brand.name}.</p>
         </div>
       </footer>
     </>

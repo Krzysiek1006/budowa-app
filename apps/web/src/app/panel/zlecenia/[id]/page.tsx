@@ -2,9 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Mail, MapPin, Phone } from "lucide-react";
-import { Card, Chip, EmptyState, LoadingList, Money, OfferStatusChip, Stat } from "@/components/panel/primitives";
+import { AssigneeIcon, assigneeOf } from "@/components/panel/people";
+import { Card, Chip, EmptyState, LoadingList, Money, OfferStatusChip, PaidBar, Stat } from "@/components/panel/primitives";
 import { ShareLink } from "@/components/panel/share-link";
 import { formatDateRange, formatDateTime, workingDays, workingDaysLabel } from "@/lib/dates";
+import { plural } from "@/lib/labels";
 import { requireUser } from "@/server/auth";
 import { clientPageUrl } from "@/server/origin";
 import { getJob } from "@/server/queries";
@@ -39,9 +41,17 @@ async function Overview({ params }: { params: Params }) {
           <Stat
             label="Oferta"
             value={job.quote ? <OfferStatusChip status={job.quote.status} /> : <span className="text-base">brak</span>}
-            hint={pendingOrders ? `${pendingOrders} prace dodatkowe czekają` : undefined}
+            hint={pendingOrders ? plural(pendingOrders, "praca dodatkowa czeka", "prace dodatkowe czekają", "prac dodatkowych czeka") : undefined}
           />
         </div>
+        {f.value.grossCents > 0 ? (
+          <div>
+            <PaidBar paidCents={f.paidCents} totalCents={f.value.grossCents} />
+            <p className="mt-1.5 text-xs text-ink-muted">
+              Wpłacono {Math.min(100, Math.round((f.paidCents / f.value.grossCents) * 100))}% wartości zlecenia.
+            </p>
+          </div>
+        ) : null}
 
         <Card
           id="client-page"
@@ -112,19 +122,25 @@ async function Overview({ params }: { params: Params }) {
           }
         >
           {job.assignments.length ? (
-            <ul className="space-y-2 text-sm">
-              {job.assignments.map((assignment) => (
-                <li key={assignment.id}>
-                  <span className="font-semibold">{assignment.crew.name}</span>
-                  <span className="block text-ink-muted">
-                    {formatDateRange(assignment.startDate, assignment.endDate)},{" "}
-                    {workingDaysLabel(workingDays(assignment.startDate, assignment.endDate))}
-                  </span>
-                </li>
-              ))}
+            <ul className="space-y-3 text-sm">
+              {job.assignments.map((assignment) => {
+                const who = assigneeOf(assignment);
+                return (
+                  <li key={assignment.id} className="flex gap-3">
+                    <AssigneeIcon kind={who.kind} name={who.name} />
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{who.name}</span>
+                      <span className="block text-ink-muted">
+                        {formatDateRange(assignment.startDate, assignment.endDate)},{" "}
+                        {workingDaysLabel(workingDays(assignment.startDate, assignment.endDate))}
+                      </span>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           ) : (
-            <EmptyState title="Bez terminu.">Ustaw ekipę i daty w zakładce „Plan”.</EmptyState>
+            <EmptyState title="Bez terminu.">Ustaw daty w zakładce „Plan”.</EmptyState>
           )}
         </Card>
 
@@ -136,7 +152,7 @@ async function Overview({ params }: { params: Params }) {
                   <p>{event.message}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                     {formatDateTime(event.createdAt)}
-                    {event.visibleToClient ? <Chip className="bg-muted text-ink-muted">widzi klient</Chip> : null}
+                    {event.visibleToClient ? <Chip tone="muted">widzi klient</Chip> : null}
                   </p>
                 </li>
               ))}

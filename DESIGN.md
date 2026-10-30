@@ -1,71 +1,84 @@
-# BUDOWA · DESIGN.md
+# Ekipo · DESIGN.md
 
-Kierunek: prosto, solidnie, profesjonalnie. Strona i program mają wyglądać jak dobrze zorganizowana firma i praktyczne narzędzie pracy. Głównym obrazem jest czytelny podgląd programu, a nie zdjęcia czy ilustracje.
+Kierunek: narzędzie do pracy dla firm wykończeniowych, budowlanych i instalacyjnych. Jasne, spokojne tło jak tynk i beton, grafitowy tekst i jeden kolor odblaskowy jak kamizelka na budowie. Głównym obrazem są prawdziwe ekrany programu na przykładowych danych, a nie zdjęcia czy ilustracje.
 
-Źródło decyzji: brief właściciela (paleta, charakter, zakazy). Kierunek nie był porównywany z innymi stronami, bo biblioteka UXKIN nie jest podłączona.
+Znak: libella poziomicy na grafitowym kafelku, pęcherzyk między kreskami, czyli „na poziomie”: robota zrobiona porządnie. Komponenty `LogoMark` i `Wordmark` w `apps/web/src/components/ui.tsx`, ikona strony w `apps/web/src/app/icon.svg`. Nazwa marki jest w jednym miejscu: `apps/web/src/content/brand.ts`.
 
-Motyw: tylko jasny. Paleta marki jest jasna, trybu ciemnego nie ma.
+Źródło decyzji: brief właściciela (praktycznie, czytelnie, bez ozdobników) i prośba o nowocześniejszy wygląd. Kierunek nie był porównywany z innymi stronami, bo biblioteka UXKIN nie jest podłączona.
 
-Tokeny w kodzie: `apps/web/src/app/globals.css` (blok `@theme`). Strony używają nazw tokenów, nigdy surowych wartości.
+Motyw: tylko jasny.
+
+Tokeny w kodzie: `apps/web/src/app/globals.css` (blok `@theme`). Strony używają nazw tokenów, nigdy surowych wartości. Wyjątek: rysunki SVG w podglądach (zdjęcia w wycenie AI) mają własne odcienie szarości.
 
 ## Kolor
 
 | Token | Wartość | Rola |
 |---|---|---|
-| `page` | `#F5F5F2` | tło strony |
-| `surface` | `#FFFFFF` | karty, okna podglądu programu, pola formularza |
-| `muted` | `#ECECE7` | drugi plan: tło sekcji demo, nagłówki tabel, pasek zakładek |
-| `line` | `#DCDCD5` | delikatne obramowania i linie podziału |
-| `line-strong` | `#858B91` | obramowania pól i kontrolek, kontrast co najmniej 3:1 z tłem |
-| `ink` | `#202428` | tekst, nagłówki, ciemne elementy |
-| `ink-muted` | `#565C63` | tekst drugorzędny, 5,8:1 na `page` |
-| `accent` | `#F2B705` | przyciski główne, aktywna zakładka, kluczowe wyróżnienia; zawsze z tekstem `ink` (8,6:1) |
-| `accent-hover` | `#E0A800` | najechany przycisk główny |
-| `accent-active` | `#CC9900` | wciśnięty przycisk główny |
-| `accent-soft` | `#FCF1CC` | wyróżnione kwoty, to zlecenie w kalendarzu, pola do uzupełnienia |
-| `success` / `success-soft` | `#1E6B45` / `#E5F2EA` | zaakceptowane, opłacone |
-| `danger` / `danger-soft` | `#B42318` / `#FBEAE8` | błędy formularza, konflikt terminów, strata na zleceniu |
+| `page` | `#EEF1F4` | tło strony i panelu |
+| `surface` | `#FFFFFF` | karty, arkusz treści w panelu, okna podglądów, pola formularza |
+| `muted` | `#E6EAEE` | drugi plan: tło sekcji demo, nagłówki tabel, szkielety ładowania |
+| `line` | `#DFE4EA` | delikatne obramowania i linie podziału |
+| `line-strong` | `#8A94A1` | obramowania pól i kontrolek, kontrast co najmniej 3:1 z tłem |
+| `ink` | `#172031` | tekst, nagłówki, przycisk główny, ciemne bloki (kwota oferty, kafel logo) |
+| `ink-soft` | `#2A3650` | najechany przycisk główny |
+| `ink-muted` | `#586374` | tekst drugorzędny |
+| `accent` | `#D4F04C` | kolor odblaskowy: najważniejsza akcja na ekranie, kwota do zebrania, odznaki. Tylko jako wypełnienie, zawsze z tekstem `ink` |
+| `accent-hover` / `accent-active` | `#C6E43B` / `#B5D22E` | najechany i wciśnięty przycisk odblaskowy |
+| `accent-soft` | `#F2FAD6` | pola do uzupełnienia, roboty w kalendarzu, podświetlenie zmienionej kwoty |
+| `success` / `success-soft` | `#15724A` / `#E2F3EA` | zaakceptowane, opłacone, cena z katalogu |
+| `warning` / `warning-soft` | `#8F5300` / `#FDF1D8` | oferta u klienta, cena szacunkowa, święto |
+| `info` / `info-soft` | `#1F55C9` / `#E7EEFD` | zaakceptowane zlecenie, podwykonawca, pytania do klienta |
+| `danger` / `danger-soft` | `#C2321F` / `#FCEBE7` | błędy, konflikt terminów, strata na zleceniu |
+| `chart-rest` | `#A3ADB9` | wcześniejsze miesiące na wykresie wpłat (bieżący jest w `ink`) |
 
-Zasady: żółty nigdy nie jest kolorem tekstu na jasnym tle (kontrast 2:1). Linki są grafitowe i podkreślone. Jeden kolor akcentu, bez gradientów.
+Zasady: odblaskowy nigdy nie jest kolorem tekstu na jasnym tle. Linki są grafitowe i podkreślone. Bez gradientów. Status zawsze ma też słowo, nie tylko kolor.
 
 ## Typografia
 
-Archivo, font zmienny z osiami grubości i szerokości, podzbiory `latin` i `latin-ext` (polskie znaki).
+Barlow (tekst, 400–700) i Barlow Semi Condensed (nagłówki i duże liczby, 500–700), podzbiory `latin` i `latin-ext`. Węższa odmiana przypomina oznakowanie na budowie i mieści długie polskie słowa w nagłówkach.
 
-- Nagłówki: klasa `heading`, waga 700, szerokość 112,5%, odstęp liter -0,02em.
-- Tekst: waga 400, szerokość 100%. Kwoty i liczby w tabelach: `tabular-nums`.
-- Skala, rozmiar i interlinia w px: `xs` 13/18 · `sm` 14/20 · `base` 16/26 · `lg` 18/28 · `xl` 22/30 · `2xl` 28/36 · `3xl` 40/46 · `4xl` 56/62.
-- H1: `3xl`, od `lg` `4xl`. H2: `2xl`, od `md` `3xl`. H3: `xl`. Akapit najwyżej ok. 65 znaków.
-- Polska typografia: po jednoliterowych wyrazach (a, i, o, u, w, z) twarda spacja, żeby nie zostawały na końcu wiersza. W kodzie robi to funkcja `pl()` z `components/ui.tsx`.
+- `heading`: Barlow Semi Condensed 600, odstęp liter -0,01em. Nagłówki stron, sekcji i kart.
+- `figure`: to samo dla dużych kwot i wskaźników. Cyfry proporcjonalne; równe szerokości (`tabular-nums`) tylko w kolumnach tabel i listach kwot.
+- `wordmark`: Barlow Semi Condensed 700, odstęp liter -0,03em, małe litery.
+- Skala, rozmiar i interlinia w px: `xs` 13/18 · `sm` 14/20 · `base` 16/24 · `lg` 18/26 · `xl` 22/28 · `2xl` 28/34 · `3xl` 36/40 · `4xl` 48/50 · `5xl` 64/64.
+- H1 strony głównej: 42 px na telefonie, `5xl` od `sm`. H2 sekcji: `3xl`, od `md` `4xl`. Nagłówek strony w panelu: 28 px, od `sm` `3xl`.
+- Polska typografia: po jednoliterowych wyrazach (a, i, o, u, w, z) twarda spacja. W kodzie robi to funkcja `pl()` z `components/ui.tsx`.
+- Bez napisów wersalikami nad nagłówkami i bez kropek środkowych w opisach: kolejne informacje rozdziela przecinek albo osobny element.
 
 ## Odstępy i układ
 
 - Skala 4 px (domyślna Tailwind).
-- Sekcje: 64 px w pionie na telefonie, 96 px od `md`.
-- Kontener `max-w-page`: 1200 px, marginesy 16 / 24 / 32 px.
-- Nagłówki sekcji wyrównane do lewej. Siatki dwu- i trzykolumnowe, bez centrowania wszystkiego.
+- Strona główna: sekcje 64 px w pionie na telefonie, 96 px od `md`. Kontener `max-w-page` 1200 px, marginesy 16 / 24 / 32 px.
+- Możliwości: naprzemienne wiersze tekst i fragment programu, na telefonie tekst nad obrazem.
+- Panel: na komputerze boczne menu na tle `page` i biały arkusz treści (`rounded-xl`, `shadow-sheet`); na telefonie górny pasek i dolne menu z pięcioma pozycjami.
+- Nagłówki wyrównane do lewej.
 
 ## Kształt i głębia
 
-- Promienie: `sm` 4 px (chipy), `md` 6 px (przyciski, pola), `lg` 10 px (karty, okna).
-- Jeden cień, `shadow-window`, tylko dla okien podglądu programu. Karty mają obramowanie `line`, bez cienia.
+- Promienie: `xs` 4 px (pola wyboru), `sm` 6 px (bloki w kalendarzu), `md` 10 px (przyciski, pola), `lg` 14 px (karty), `xl` 20 px (okna podglądów, arkusz panelu), `full` (chipy, awatary).
+- Cienie: `sheet` (arkusz panelu, kafle), `pop` (powiadomienia nad podglądem), `window` (okna podglądów programu). Karty w panelu mają obramowanie `line` bez cienia.
 
 ## Komponenty
 
-- **Przycisk główny:** tło `accent`, tekst `ink`, waga 600, wysokość 48 px (44 px w małym rozmiarze), promień `md`. Najechany `accent-hover`, wciśnięty `accent-active`, wyłączony: tło `muted`, tekst `ink-muted`.
-- **Przycisk drugorzędny:** tło `surface`, obramowanie `line-strong`, tekst `ink`; najechany tło `muted`.
+- **Przycisk główny:** tło `ink`, tekst biały, waga 600, wysokość 44 px (48 px duży, 36 px mały), promień `md`.
+- **Przycisk odblaskowy:** tło `accent`, tekst `ink`. Jedna najważniejsza akcja na ekranie: „Nowe zlecenie”, „Załóż konto”, „Przygotuj z AI”, „Przejdź do akceptacji”.
+- **Przycisk drugorzędny:** tło `surface`, obramowanie `line-strong` 60%, tekst `ink`.
 - **Przycisk cichy:** bez tła, podkreślenie po najechaniu.
-- **Fokus:** obrys 2 px `ink` z odstępem 2 px, widoczny na każdym elemencie.
-- **Link:** `ink`, podkreślony, odstęp podkreślenia 3 px.
-- **Pole:** tło `surface`, obramowanie `line-strong`, wysokość 44 px, etykieta nad polem (`sm`, 500), błąd pod polem w `danger`, powiązany przez `aria-describedby`.
-- **Karta:** `surface`, obramowanie `line`, promień `lg`, wypełnienie 24 px.
-- **Nawigacja:** przyklejony pasek 64 px, tło `page`, dolna linia `line`; na telefonie przycisk „Menu” rozwija listę pod paskiem.
-- **Stopka:** linia u góry, tekst `ink-muted`.
+- **Fokus:** obrys 2 px `ink` z odstępem 2 px na każdym elemencie.
+- **Pole:** tło `surface`, obramowanie `line-strong`, wysokość 44 px, etykieta nad polem, błąd pod polem w `danger`, powiązany przez `aria-describedby`.
+- **Karta:** `surface`, obramowanie `line`, promień `lg`, tytuł `heading` 18 px.
+- **Chip statusu:** kropka i słowo na miękkim tle: nowe `muted`, oferta wysłana `warning`, zaakceptowane `info`, w realizacji `accent`, zakończone `success`, rozliczone i anulowane `muted`.
+- **Kafel liczby:** etykieta `sm`, wartość `figure` 28 px; najważniejszy kafel na odblaskowym tle.
+- **Awatar:** inicjały na miękkim tle, kolor stały dla tej samej osoby.
 - **Pole do uzupełnienia:** chip z przerywaną ramką `line-strong` na tle `accent-soft`, tekst w nawiasach kwadratowych, np. [CENA]. Wartości uzupełnia się w `apps/web/src/content/site.ts`.
-- **Status w programie:** chip `muted` (zaplanowane), `ink` (w realizacji), `accent-soft` (do rozliczenia), `success-soft` (zaakceptowane).
+- **Demo i przykłady:** każdy podgląd na stronie głównej ma podpis, że to przykładowe dane; demo ma wyraźną etykietę „Demo na przykładowych danych”.
+
+## Wykres
+
+Wpłaty z 6 miesięcy na pulpicie: słupki do 24 px szerokości z zaokrągloną górą 4 px, bieżący miesiąc w `ink`, poprzednie w `chart-rest`, siatka w `line`. Podpowiedź po najechaniu i fokusie, wartość podpisana tylko przy bieżącym miesiącu, tabela z danymi pod przyciskiem „Pokaż jako tabelę”.
 
 ## Obrazy, ikony i ruch
 
 - Ikony: Lucide, obrys 1,75 px, 20 px w treści, 16 px w interfejsie.
-- Bez zdjęć stockowych i ilustracji. Podglądy programu są rysowane w HTML na przykładowych danych i tak opisane.
-- Ruch: tylko krótkie przejścia (do 200 ms) i podświetlenie zmienionej kwoty. Przy `prefers-reduced-motion` animacje i płynne przewijanie są wyłączone.
+- Bez zdjęć stockowych. Podglądy programu są rysowane w HTML na przykładowych danych i tak opisane; dla czytników ekranu każdy podgląd to jeden obrazek z opisem.
+- Ruch: jedna sekwencja na pierwszym ekranie (pozycje szkicu AI pojawiają się po kolei), krótkie przejścia do 200 ms i podświetlenie zmienionej kwoty. Przy `prefers-reduced-motion` animacje i płynne przewijanie są wyłączone.

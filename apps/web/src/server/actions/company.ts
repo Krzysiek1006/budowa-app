@@ -7,8 +7,10 @@ import { getDb } from "@/db";
 import { assignments, companies, crews, priceItems } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { UNITS } from "@/lib/labels";
+import { planInfo, PLANS } from "@/lib/plans";
 import { requireUser } from "@/server/auth";
 import { newId } from "@/server/ids";
+import { planBlock } from "@/server/plan-guard";
 import { money, optionalEmail, optionalNip, optionalText, parseForm, text } from "@/server/validation";
 import { isoInPoland } from "@/lib/dates";
 
@@ -68,6 +70,8 @@ const crewSchema = z.object({
 
 export async function addCrew(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  const blocked = planBlock(user, "crews");
+  if (blocked) return blocked;
   const parsed = parseForm(crewSchema, formData);
   if (!parsed.success) return parsed.state;
   const db = await getDb();
@@ -78,6 +82,8 @@ export async function addCrew(_prev: FormState, formData: FormData): Promise<For
 
 export async function updateCrew(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  const blocked = planBlock(user, "crews");
+  if (blocked) return blocked;
   const parsed = parseForm(crewSchema.extend({ crewId: z.string() }), formData);
   if (!parsed.success) return parsed.state;
   const { crewId, ...data } = parsed.data;
@@ -126,4 +132,17 @@ export async function updateCompany(_prev: FormState, formData: FormData): Promi
   await db.update(companies).set(parsed.data).where(eq(companies.id, user.company.id));
   refresh();
   return { ok: true, message: "Zapisano dane firmy. Pojawią się na ofertach i stronie klienta." };
+}
+
+// ---------- Pakiet ----------
+
+export async function updatePlan(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  if (user.role !== "owner") return { ok: false, message: "Pakiet zmienia właściciel konta." };
+  const parsed = parseForm(z.object({ plan: z.enum(PLANS) }), formData);
+  if (!parsed.success) return { ok: false, message: "Wybierz pakiet." };
+  const db = await getDb();
+  await db.update(companies).set({ plan: parsed.data.plan }).where(eq(companies.id, user.company.id));
+  refresh();
+  return { ok: true, message: `Masz teraz pakiet ${planInfo[parsed.data.plan].name}.` };
 }

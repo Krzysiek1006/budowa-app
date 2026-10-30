@@ -71,7 +71,7 @@ export function PlanView({ state, derived, calendar, dispatch, onNext }: PlanVie
                     <span className="block font-semibold">{team.name}</span>
                     <span className="block text-sm text-ink-muted">{team.members.join(", ")}</span>
                     <span className="mt-1 block text-sm">
-                      {peopleLabel(team.members.length)} · {workingDaysLabel(days)}
+                      {peopleLabel(team.members.length)}, {workingDaysLabel(days)}
                     </span>
                   </span>
                 </label>

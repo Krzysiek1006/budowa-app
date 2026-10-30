@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState } from "react";
 import { Trash2 } from "lucide-react";
 import { FormAlert, SubmitButton, TextField, valueOf } from "@/components/panel/forms";
+import { Avatar } from "@/components/panel/primitives";
 import { initialFormState, type FormState } from "@/lib/form-state";
 import { addCrew, deleteCrew, updateCrew } from "@/server/actions/company";
 
@@ -42,9 +44,9 @@ function CrewFields({
       <TextField
         id={`${prefix}-members`}
         name="members"
-        label="Skład"
+        label="Czym się zajmuje"
         optional
-        placeholder="np. Marek, Tomasz"
+        placeholder="np. łazienki i płytki"
         defaultValue={fresh ? "" : valueOf(state, "members", crew?.members)}
         error={errors.members}
       />
@@ -61,11 +63,44 @@ function CrewFields({
   );
 }
 
-export function CrewCard({ crew }: { crew: { id: string; name: string; members: string | null; phone: string | null } }) {
+export function CrewCard({
+  crew,
+  workers,
+}: {
+  crew: { id: string; name: string; members: string | null; phone: string | null };
+  workers: { id: string; name: string }[];
+}) {
   const [state, action] = useActionState(updateCrew, initialFormState);
   const [deleteState, deleteAction] = useActionState(deleteCrew, initialFormState);
   return (
     <li className="rounded-lg border border-line bg-surface p-4 sm:p-5">
+      <h2 className="heading text-lg">{crew.name}</h2>
+      <div className="mt-3 mb-5">
+        <p className="mb-2 text-sm font-medium">Pracownicy w ekipie</p>
+        {workers.length ? (
+          <ul className="flex flex-wrap gap-2">
+            {workers.map((worker) => (
+              <li key={worker.id}>
+                <Link
+                  href={`/panel/pracownicy/${worker.id}`}
+                  className="inline-flex items-center gap-2 rounded-full border border-line py-1 pr-3 pl-1 text-sm text-ink no-underline transition-colors hover:border-line-strong/60"
+                >
+                  <Avatar name={worker.name} className="size-6 text-[0.625rem]" />
+                  {worker.name}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-ink-muted">
+            Nikt nie jest jeszcze przypisany. Wybierz tę ekipę na stronie{" "}
+            <Link href="/panel/pracownicy" className="text-ink underline">
+              pracownika
+            </Link>
+            .
+          </p>
+        )}
+      </div>
       <form action={action} noValidate className="space-y-4">
         <input type="hidden" name="crewId" value={crew.id} />
         <div className="grid gap-4 sm:grid-cols-3">
