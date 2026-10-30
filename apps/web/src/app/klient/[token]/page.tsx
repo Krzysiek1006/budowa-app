@@ -1,0 +1,319 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { Suspense, type ReactNode } from "react";
+import { CircleCheck, Mail, Phone, TriangleAlert } from "lucide-react";
+import { ChangeOrderStatusChip, Money, SkeletonBlock } from "@/components/panel/primitives";
+import { addDays, formatDateLong, formatDateRange, formatDateTime, isoInPoland } from "@/lib/dates";
+import { unitLabel, vatLabel, type DecisionStatus, type JobStatus, type Unit } from "@/lib/labels";
+import { formatPLN, formatQuantity, lineNetCents, totalsFromNet } from "@/lib/money";
+import { getClientPortal } from "@/server/queries";
+import { AcceptQuoteForm, DecideChangeOrderForm, PrintButton, RejectQuoteForm } from "./portal-forms";
+
+export const metadata: Metadata = {
+  title: "Twoje zlecenie",
+  robots: { index: false, follow: false },
+  referrer: "no-referrer",
+};
+
+type Params = Promise<{ token: string }>;
+
+export default function ClientPortalPage({ params }: { params: Params }) {
+  return (
+    <div className="min-h-dvh">
+      <Suspense
+        fallback={
+          <div className="mx-auto max-w-3xl space-y-4 px-4 py-10">
+            <SkeletonBlock className="h-24" />
+            <SkeletonBlock className="h-96" />
+          </div>
+        }
+      >
+        <Portal params={params} />
+      </Suspense>
+    </div>
+  );
+}
+
+/** Status opisany z perspektywy klienta. Szkic oferty klient widzi jako „w przygotowaniu”. */
+function clientStatus(jobStatus: JobStatus, quoteStatus: DecisionStatus | undefined) {
+  switch (jobStatus) {
+    case "in_progress":
+      return "prace w toku";
+    case "done":
+      return "prace zakończone";
+    case "settled":
+      return "zlecenie rozliczone";
+    case "accepted":
+      return "oferta zaakceptowana";
+    default:
+      if (quoteStatus === "sent") return "oferta czeka na Twoją decyzję";
+      if (quoteStatus === "accepted") return "oferta zaakceptowana";
+      if (quoteStatus === "rejected") return "oferta nieprzyjęta";
+      return "oferta w przygotowaniu";
+  }
+}
+
+function quantityText(unit: Unit, quantityMilli: number) {
+  return unit === "ryczalt" ? "ryczałt" : `${formatQuantity(quantityMilli)} ${unitLabel[unit]}`;
+}
+
+function Section({ title, children, aside }: { title: string; children: ReactNode; aside?: ReactNode }) {
+  return (
+    <section className="rounded-lg border border-line bg-surface print:break-inside-avoid print:border-ink/30">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-3.5 sm:px-6">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        {aside}
+      </div>
+      <div className="px-4 py-4 sm:px-6">{children}</div>
+    </section>
+  );
+}
+
+async function Portal({ params }: { params: Params }) {
+  const { token } = await params;
+  const job = await getClientPortal(token);
+  if (!job) notFound();
+  const { company, quote, financials: f } = job;
+  const vatRate = quote?.vatRate ?? "8";
+  const validUntil = quote?.sentAt ? addDays(isoInPoland(quote.sentAt), quote.validDays) : null;
+  const offerLabel = quote ? `ofertę nr ${quote.number} na kwotę ${formatPLN(f.quote.grossCents)} brutto` : "";
+
+  return (
+    <>
+      <header className="border-b border-line bg-surface">
+        <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6">
+          <div>
+            <p className="heading text-xl">{company.name}</p>
+            {company.address ? <p className="text-sm text-ink-muted">{company.address}</p> : null}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            {company.phone ? (
+              <a href={`tel:${company.phone.replace(/[^\d+]/g, "")}`} className="inline-flex items-center gap-1.5 text-ink">
+                <Phone aria-hidden="true" size={16} strokeWidth={1.75} />
+                {company.phone}
+              </a>
+            ) : null}
+            {company.email ? (
+              <a href={`mailto:${company.email}`} className="inline-flex items-center gap-1.5 text-ink">
+                <Mail aria-hidden="true" size={16} strokeWidth={1.75} />
+                {company.email}
+              </a>
+            ) : null}
+          </div>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+        <div>
+          <p className="text-sm text-ink-muted">Zlecenie dla: {job.client.name}</p>
+          <h1 className="heading mt-1 text-3xl">{job.title}</h1>
+          <p className="mt-1 text-ink-muted">
+            {[job.address, `Status: ${clientStatus(job.status, quote?.status)}`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+
+        {quote ? (
+          <Section
+            title={`Oferta nr ${quote.number}`}
+            aside={quote.status === "accepted" ? <PrintButton /> : undefined}
+          >
+            {/* Telefon: pozycje jedna pod drugą. Szerszy ekran i wydruk: tabela. */}
+            <ul aria-label="Pozycje oferty" className="-mt-1 divide-y divide-line border-b border-line text-sm sm:hidden print:hidden">
+              {quote.lines.map((line) => (
+                <li key={line.id} className="py-3">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="min-w-0">{line.name}</span>
+                    <span className="font-semibold whitespace-nowrap tabular-nums">
+                      {formatPLN(lineNetCents(line.quantityMilli, line.unitPriceCents))}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-ink-muted tabular-nums">
+                    {line.unit === "ryczalt" && line.quantityMilli === 1000
+                      ? "ryczałt, kwota netto"
+                      : line.unit === "ryczalt"
+                        ? `${formatQuantity(line.quantityMilli)} × ryczałt ${formatPLN(line.unitPriceCents)} netto`
+                        : `${quantityText(line.unit, line.quantityMilli)} × ${formatPLN(line.unitPriceCents)} netto`}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            <table className="hidden w-full text-sm sm:table print:table">
+              <caption className="sr-only">Pozycje oferty</caption>
+              <thead>
+                <tr className="border-b border-line text-left text-xs text-ink-muted">
+                  <th scope="col" className="py-2 pr-3 font-semibold">Pozycja</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-semibold">Ilość</th>
+                  <th scope="col" className="py-2 pr-3 text-right font-semibold">Cena netto</th>
+                  <th scope="col" className="py-2 text-right font-semibold">Wartość netto</th>
+                </tr>
+              </thead>
+              <tbody>
+                {quote.lines.map((line) => (
+                  <tr key={line.id} className="border-b border-line">
+                    <td className="py-2.5 pr-3">{line.name}</td>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums">
+                      {quantityText(line.unit, line.quantityMilli)}
+                    </td>
+                    <td className="py-2.5 pr-3 text-right whitespace-nowrap tabular-nums">{formatPLN(line.unitPriceCents)}</td>
+                    <td className="py-2.5 text-right whitespace-nowrap tabular-nums">
+                      {formatPLN(lineNetCents(line.quantityMilli, line.unitPriceCents))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <dl className="mt-4 ml-auto max-w-xs space-y-1.5 text-sm">
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-muted">Netto</dt>
+                <dd className="tabular-nums">{formatPLN(f.quote.netCents)}</dd>
+              </div>
+              <div className="flex justify-between gap-4">
+                <dt className="text-ink-muted">{vatLabel[vatRate]}</dt>
+                <dd className="tabular-nums">{formatPLN(f.quote.vatCents)}</dd>
+              </div>
+              <div className="flex items-baseline justify-between gap-4 border-t border-line pt-2">
+                <dt className="font-semibold">Do zapłaty brutto</dt>
+                <dd className="heading text-2xl tabular-nums">{formatPLN(f.quote.grossCents)}</dd>
+              </div>
+              {quote.depositCents ? (
+                <div className="flex justify-between gap-4">
+                  <dt className="text-ink-muted">Zaliczka po akceptacji</dt>
+                  <dd className="tabular-nums">{formatPLN(quote.depositCents)}</dd>
+                </div>
+              ) : null}
+            </dl>
+            {quote.terms ? <p className="mt-4 rounded-md bg-page p-3 text-sm whitespace-pre-line">{quote.terms}</p> : null}
+
+            {quote.status === "sent" ? (
+              <div className="mt-6 space-y-6 border-t border-line pt-6 print:hidden">
+                {validUntil ? <p className="text-sm text-ink-muted">Oferta jest ważna do {formatDateLong(validUntil)}.</p> : null}
+                <AcceptQuoteForm token={job.clientToken} offerLabel={offerLabel} />
+                <details className="rounded-md border border-line p-4">
+                  <summary className="cursor-pointer font-semibold">Nie akceptujesz oferty?</summary>
+                  <p className="mt-2 text-sm text-ink-muted">
+                    Daj znać wykonawcy, zadzwoń albo napisz. Możesz też oznaczyć ofertę jako nieprzyjętą.
+                  </p>
+                  <div className="mt-3">
+                    <RejectQuoteForm token={job.clientToken} />
+                  </div>
+                </details>
+              </div>
+            ) : null}
+
+            {quote.status === "accepted" && quote.decidedAt ? (
+              <p className="mt-6 flex gap-2 rounded-md border border-success/30 bg-success-soft p-3 text-sm">
+                <CircleCheck aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" />
+                <span>
+                  Oferta zaakceptowana {formatDateTime(quote.decidedAt)} przez: <strong>{quote.decidedName}</strong>.
+                  {quote.earlyStartRequested ? " Z prośbą o rozpoczęcie prac przed upływem 14 dni." : ""}
+                </span>
+              </p>
+            ) : null}
+
+            {quote.status === "rejected" ? (
+              <p className="mt-6 flex gap-2 rounded-md border border-danger/40 bg-danger-soft p-3 text-sm">
+                <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-danger" />
+                <span>Oferta oznaczona jako nieprzyjęta. Wykonawca może przygotować nową wersję.</span>
+              </p>
+            ) : null}
+          </Section>
+        ) : (
+          <Section title="Oferta">
+            <p className="text-sm text-ink-muted">Wykonawca przygotowuje ofertę. Zobaczysz ją tutaj, gdy będzie gotowa.</p>
+          </Section>
+        )}
+
+        {job.changeOrders.length ? (
+          <Section title="Prace dodatkowe">
+            <ul className="space-y-4">
+              {job.changeOrders.map((order) => (
+                <li key={order.id} className="rounded-md border border-line p-4 print:break-inside-avoid">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold">{order.title}</p>
+                      {order.description ? <p className="mt-1 text-sm whitespace-pre-line text-ink-muted">{order.description}</p> : null}
+                    </div>
+                    <ChangeOrderStatusChip status={order.status} />
+                  </div>
+                  <p className="mt-2 text-sm">
+                    <Money cents={totalsFromNet(order.amountCents, vatRate).grossCents} className="font-semibold" /> brutto
+                    <span className="text-ink-muted"> ({formatPLN(order.amountCents)} netto)</span>
+                  </p>
+                  {order.status === "sent" ? (
+                    <div className="mt-4 print:hidden">
+                      <DecideChangeOrderForm token={job.clientToken} changeOrderId={order.id} title={order.title} />
+                    </div>
+                  ) : order.decidedAt ? (
+                    <p className="mt-2 text-xs text-ink-muted">
+                      {order.status === "accepted" ? "Potwierdzona" : "Odrzucona"} przez: {order.decidedName}, {formatDateTime(order.decidedAt)}.
+                    </p>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+
+        {job.assignments.length ? (
+          <Section title="Termin prac">
+            <ul className="space-y-1 text-sm">
+              {job.assignments.map((assignment, index) => (
+                <li key={index} className="font-medium">
+                  {formatDateRange(assignment.startDate, assignment.endDate)}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        ) : null}
+
+        {quote ? (
+          <Section title="Płatności">
+            <dl className="grid gap-3 sm:grid-cols-3">
+              <div>
+                <dt className="text-sm text-ink-muted">Wartość zlecenia</dt>
+                <dd className="text-lg font-semibold tabular-nums">{formatPLN(f.value.grossCents)}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-ink-muted">Wpłacono</dt>
+                <dd className="text-lg font-semibold tabular-nums">{formatPLN(f.paidCents)}</dd>
+              </div>
+              <div>
+                <dt className="text-sm text-ink-muted">Zostało do zapłaty</dt>
+                <dd className="text-lg font-semibold tabular-nums">{formatPLN(Math.max(0, f.remainingCents))}</dd>
+              </div>
+            </dl>
+          </Section>
+        ) : null}
+
+        {job.events.length ? (
+          <Section title="Historia">
+            <ol className="space-y-2 text-sm">
+              {job.events.map((event) => (
+                <li key={event.id}>
+                  <span className="text-ink-muted tabular-nums">{formatDateTime(event.createdAt)}</span> · {event.message}
+                </li>
+              ))}
+            </ol>
+          </Section>
+        ) : null}
+
+        <section className="rounded-lg border border-dashed border-line-strong p-4 text-sm text-ink-muted sm:p-6">
+          <h2 className="font-semibold text-ink">Prawo odstąpienia od umowy</h2>
+          <p className="mt-1">
+            Jeśli zawierasz umowę jako konsument, możesz od niej odstąpić w ciągu 14 dni od akceptacji oferty, bez podawania
+            przyczyny. Wystarczy wiadomość do wykonawcy
+            {company.email ? `, np. na adres ${company.email}` : ""}. Jeśli poprosisz o rozpoczęcie prac przed upływem tego
+            terminu, a potem odstąpisz od umowy, zapłacisz za prace wykonane do tej chwili.
+          </p>
+        </section>
+      </main>
+
+      <footer className="border-t border-line">
+        <div className="mx-auto max-w-3xl px-4 py-6 text-xs text-ink-muted sm:px-6">
+          {[company.name, company.address, company.nip ? `NIP ${company.nip}` : null].filter(Boolean).join(" · ")}
+          <p className="mt-1">Strona zlecenia przygotowana w programie BUDOWA.</p>
+        </div>
+      </footer>
+    </>
+  );
+}

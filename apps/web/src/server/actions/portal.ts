@@ -1,0 +1,134 @@
+"use server";
+
+import { and, eq, ne } from "drizzle-orm";
+import { refresh } from "next/cache";
+import { headers } from "next/headers";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { changeOrders, jobs, quotes } from "@/db/schema";
+import type { FormState } from "@/lib/form-state";
+import { formatPLN } from "@/lib/money";
+import { logEvent } from "@/server/job-access";
+import { checkbox, parseForm, text } from "@/server/validation";
+
+/**
+ * Akcje strony klienta. Bez logowania: dostęp daje tylko losowy token w linku,
+ * więc każda akcja sprawdza token i stan oferty od nowa.
+ */
+
+async function requestInfo() {
+  const h = await headers();
+  const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
+  return {
+    ip: forwarded || h.get("x-real-ip") || "nieznany",
+    userAgent: (h.get("user-agent") ?? "").slice(0, 300),
+  };
+}
+
+async function jobByToken(token: string) {
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
+  const db = await getDb();
+  const [job] = await db
+    .select({ id: jobs.id, companyId: jobs.companyId, status: jobs.status })
+    .from(jobs)
+    .where(and(eq(jobs.clientToken, token), ne(jobs.status, "cancelled")))
+    .limit(1);
+  return job ?? null;
+}
+
+const acceptSchema = z.object({
+  token: z.string(),
+  name: text("Wpisz imię i nazwisko.", 120),
+  accept: checkbox.refine((value) => value, "Zaznacz, że akceptujesz ofertę."),
+  earlyStart: checkbox,
+});
+
+export async function acceptQuote(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(acceptSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { token, name, earlyStart } = parsed.data;
+  const job = await jobByToken(token);
+  if (!job) return { ok: false, message: "Ten link jest nieaktualny. Poproś wykonawcę o nowy." };
+
+  const db = await getDb();
+  const { ip, userAgent } = await requestInfo();
+  const updated = await db
+    .update(quotes)
+    .set({
+      status: "accepted",
+      decidedAt: new Date(),
+      decidedName: name,
+      decidedIp: ip,
+      decidedUserAgent: userAgent,
+      earlyStartRequested: earlyStart,
+    })
+    .where(and(eq(quotes.jobId, job.id), eq(quotes.status, "sent")))
+    .returning({ number: quotes.number });
+  if (!updated.length) return { ok: false, message: "Tej oferty nie można już zaakceptować. Odśwież stronę." };
+
+  if (job.status === "new" || job.status === "quoted") {
+    await db.update(jobs).set({ status: "accepted" }).where(eq(jobs.id, job.id));
+  }
+  await logEvent(
+    job.companyId,
+    job.id,
+    `Oferta nr ${updated[0].number} zaakceptowana przez: ${name}${earlyStart ? ", z prośbą o rozpoczęcie prac przed upływem 14 dni" : ""}.`,
+    true,
+  );
+  refresh();
+  return { ok: true, message: "Dziękujemy. Oferta została zaakceptowana." };
+}
+
+const rejectSchema = z.object({
+  token: z.string(),
+  name: text("Wpisz imię i nazwisko.", 120),
+});
+
+export async function rejectQuote(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(rejectSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const job = await jobByToken(parsed.data.token);
+  if (!job) return { ok: false, message: "Ten link jest nieaktualny." };
+  const db = await getDb();
+  const { ip, userAgent } = await requestInfo();
+  const updated = await db
+    .update(quotes)
+    .set({ status: "rejected", decidedAt: new Date(), decidedName: parsed.data.name, decidedIp: ip, decidedUserAgent: userAgent })
+    .where(and(eq(quotes.jobId, job.id), eq(quotes.status, "sent")))
+    .returning({ number: quotes.number });
+  if (!updated.length) return { ok: false, message: "Tej oferty nie można już odrzucić. Odśwież stronę." };
+  await logEvent(job.companyId, job.id, `Oferta nr ${updated[0].number} odrzucona przez: ${parsed.data.name}.`, true);
+  refresh();
+  return { ok: true, message: "Przekazaliśmy wykonawcy, że oferta nie została przyjęta." };
+}
+
+const decideSchema = z.object({
+  token: z.string(),
+  changeOrderId: z.string(),
+  decision: z.enum(["accept", "reject"]),
+  name: text("Wpisz imię i nazwisko.", 120),
+});
+
+export async function decideChangeOrder(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(decideSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { token, changeOrderId, decision, name } = parsed.data;
+  const job = await jobByToken(token);
+  if (!job) return { ok: false, message: "Ten link jest nieaktualny." };
+  const db = await getDb();
+  const { ip } = await requestInfo();
+  const [order] = await db
+    .update(changeOrders)
+    .set({ status: decision === "accept" ? "accepted" : "rejected", decidedAt: new Date(), decidedName: name, decidedIp: ip })
+    .where(and(eq(changeOrders.id, changeOrderId), eq(changeOrders.jobId, job.id), eq(changeOrders.status, "sent")))
+    .returning();
+  if (!order) return { ok: false, message: "Ta praca została już rozpatrzona. Odśwież stronę." };
+  await logEvent(
+    job.companyId,
+    job.id,
+    `Praca dodatkowa „${order.title}” (${formatPLN(order.amountCents)} netto) ${decision === "accept" ? "potwierdzona" : "odrzucona"} przez: ${name}.`,
+    true,
+  );
+  refresh();
+  return { ok: true, message: decision === "accept" ? "Potwierdzono pracę dodatkową." : "Odrzucono pracę dodatkową." };
+}

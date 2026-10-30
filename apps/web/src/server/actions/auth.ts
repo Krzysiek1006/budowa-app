@@ -1,0 +1,132 @@
+"use server";
+
+import { eq } from "drizzle-orm";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { getDb } from "@/db";
+import { companies, users } from "@/db/schema";
+import type { FormState } from "@/lib/form-state";
+import {
+  demoLoginEnabled,
+  endSession,
+  hashPassword,
+  startSession,
+  verifyAgainstDummy,
+  verifyPassword,
+} from "@/server/auth";
+import { newId } from "@/server/ids";
+import { addSampleData, addStarterPriceList } from "@/server/sample-data";
+import { checkbox, email, parseForm, text } from "@/server/validation";
+
+/** Błąd unikalności z SQLite, także opakowany przez Drizzle (pole `cause`). */
+function isUniqueViolation(error: unknown): boolean {
+  for (let current = error; current instanceof Error; current = current.cause) {
+    if (current.message.includes("UNIQUE constraint failed")) return true;
+  }
+  return false;
+}
+
+const registerSchema = z.object({
+  companyName: text("Wpisz nazwę firmy."),
+  name: text("Wpisz swoje imię."),
+  email,
+  password: z.string().min(8, "Hasło musi mieć co najmniej 8 znaków.").max(200),
+  sampleData: checkbox,
+});
+
+export async function register(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(registerSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { companyName, name, email: address, password, sampleData } = parsed.data;
+
+  const accountExists: FormState = {
+    ok: false,
+    errors: { email: "Konto z tym adresem już istnieje. Zaloguj się." },
+    values: { companyName, name, email: address, sampleData: sampleData ? "on" : "" },
+  };
+  const db = await getDb();
+  const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1);
+  if (existing.length) return accountExists;
+
+  const companyId = newId();
+  const userId = newId();
+  const passwordHash = await hashPassword(password);
+  try {
+    // Firma i właściciel razem albo wcale: przy dwóch rejestracjach naraz nie zostaje firma bez konta.
+    await db.transaction(async (tx) => {
+      await tx.insert(companies).values({ id: companyId, name: companyName, email: address });
+      await tx.insert(users).values({ id: userId, companyId, email: address, name, role: "owner", passwordHash });
+    });
+  } catch (error) {
+    if (isUniqueViolation(error)) return accountExists;
+    throw error;
+  }
+  await addStarterPriceList(companyId);
+  if (sampleData) await addSampleData(companyId);
+
+  await startSession(userId);
+  redirect("/panel");
+}
+
+const loginSchema = z.object({
+  email,
+  password: z.string().min(1, "Wpisz hasło.").max(200),
+});
+
+export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(loginSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { email: address, password } = parsed.data;
+
+  const db = await getDb();
+  const [user] = await db
+    .select({ id: users.id, passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.email, address))
+    .limit(1);
+  const valid = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstDummy(password);
+  if (!user || !valid) {
+    return { ok: false, message: "Nieprawidłowy e-mail lub hasło.", values: { email: address } };
+  }
+
+  await startSession(user.id);
+  redirect("/panel");
+}
+
+export async function logout() {
+  await endSession();
+  redirect("/logowanie");
+}
+
+const DEMO_EMAIL = "demo@budowa.local";
+
+/** Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z BUDOWA_DEMO=1. */
+export async function demoLogin() {
+  if (!demoLoginEnabled()) redirect("/logowanie");
+  const db = await getDb();
+  let [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, DEMO_EMAIL)).limit(1);
+  if (!user) {
+    const companyId = newId();
+    user = { id: newId() };
+    await db.insert(companies).values({
+      id: companyId,
+      name: "Firma demo",
+      phone: "600 000 000",
+      email: DEMO_EMAIL,
+      address: "ul. Przykładowa 1, Wrocław",
+    });
+    await db.insert(users).values({
+      id: user.id,
+      companyId,
+      email: DEMO_EMAIL,
+      name: "Właściciel",
+      role: "owner",
+      // Losowe hasło, którego nikt nie zna: do demo wchodzi się tylko tym przyciskiem.
+      passwordHash: await hashPassword(newId() + newId()),
+    });
+    await addStarterPriceList(companyId);
+    await addSampleData(companyId);
+  }
+  await startSession(user.id);
+  redirect("/panel");
+}

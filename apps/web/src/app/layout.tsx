@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="pl" className={`${archivo.variable} antialiased`}>
+    <html lang="pl" data-scroll-behavior="smooth" className={`${archivo.variable} antialiased`}>
       <body>{children}</body>
     </html>
   );

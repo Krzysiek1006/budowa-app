@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useState } from "react";
 import { Menu, X } from "lucide-react";
 import { ContactTopicLink } from "@/components/contact-topic";
@@ -57,6 +58,12 @@ export function SiteHeader() {
           </ul>
         </nav>
 
+        <Link
+          href="/logowanie"
+          className="hidden rounded-md px-3 py-2 text-sm font-medium text-ink no-underline transition-colors hover:bg-muted md:block"
+        >
+          Zaloguj się
+        </Link>
         <div className="hidden md:block">
           <ContactTopicLink topic="presentation" className={buttonClasses("primary", "md", "no-underline")}>
             Umów prezentację
@@ -93,10 +100,13 @@ export function SiteHeader() {
           <ContactTopicLink
             topic="presentation"
             onNavigate={close}
-            className={buttonClasses("primary", "lg", "mt-3 mb-2 w-full")}
+            className={buttonClasses("primary", "lg", "mt-3 w-full")}
           >
             Umów prezentację
           </ContactTopicLink>
+          <Link href="/logowanie" className={buttonClasses("secondary", "lg", "mt-2 mb-2 w-full no-underline")}>
+            Zaloguj się
+          </Link>
         </nav>
       </div>
     </header>
