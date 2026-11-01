@@ -12,6 +12,8 @@ import {
   payments,
   priceItems,
   quotes,
+  quoteTemplateLines,
+  quoteTemplates,
   subcontractors,
   timeEntries,
   workerPayments,
@@ -142,6 +144,16 @@ export const getClient = cache(async (companyId: string, clientId: string) => {
 export async function listPriceItems(companyId: string) {
   const db = await getDb();
   return db.select().from(priceItems).where(eq(priceItems.companyId, companyId)).orderBy(asc(priceItems.name));
+}
+
+/** Szablony wycen z pozycjami, alfabetycznie po polsku (SQLite ustawiłby „Ł” za „Z”). */
+export async function listQuoteTemplates(companyId: string) {
+  const db = await getDb();
+  const templates = await db.query.quoteTemplates.findMany({
+    where: eq(quoteTemplates.companyId, companyId),
+    with: { lines: { orderBy: asc(quoteTemplateLines.position) } },
+  });
+  return templates.sort((a, b) => a.name.localeCompare(b.name, "pl"));
 }
 
 // ---------- Ekipy, pracownicy, podwykonawcy ----------

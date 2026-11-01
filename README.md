@@ -35,7 +35,7 @@ Pozostałe polecenia:
 | `npm run build` | Wersja produkcyjna. |
 | `npm start` | Uruchamia wersję produkcyjną po `build`. |
 | `npm run lint` | Sprawdza kod. |
-| `npm test` | Testy obliczeń: kwoty, VAT, daty i święta, rozliczenie zlecenia z robocizną i podwykonawcami, wypłaty, pakiety, NIP, wyceny AI, demo. |
+| `npm test` | Testy obliczeń: kwoty, VAT, daty i święta, rozliczenie zlecenia z robocizną i podwykonawcami, wypłaty, pakiety, NIP, wyceny AI, szablony startowe, demo. |
 | `npm --prefix apps/web run db:generate -- --name opis-zmiany` | Tworzy migrację bazy po zmianie `apps/web/src/db/schema.ts`. Wygenerowany SQL warto przejrzeć: drizzle-kit przy przebudowie tabeli potrafi wstawić nazwy nowych kolumn jako tekst. |
 
 ## Pakiety
@@ -53,6 +53,7 @@ Zakres pakietów jest w `apps/web/src/lib/plans.ts`. Pakiet wybiera się przy re
 - **Pulpit:** ile jest do zebrania od klientów, oferty czekające na decyzję, kto dziś jest na budowach, wpłaty z ostatnich 6 miesięcy (wykres z widokiem tabeli), nowe zapytania i zlecenia do rozliczenia, a w pakietach z pracownikami: ile zostało do wypłaty.
 - **Zlecenia:** lista ze statusami, nowe zlecenie z nowym albo istniejącym klientem, historia zmian.
 - **Wyceny:** pozycje z katalogu stawek albo własne, VAT 8% lub 23% z podpowiedzią, zaliczka, termin ważności. Oferta trafia do klienta jako link.
+- **Szablony wycen:** „Zapisz jako szablon” zapamiętuje pozycje wyceny z ilościami i cenami pod nazwą, „Wstaw szablon…” dodaje je wszystkie do innej wyceny. Zapis pod istniejącą nazwą podmienia pozycje szablonu. Lista z usuwaniem jest w katalogu stawek. Nowe konto dostaje trzy przykładowe szablony z katalogu startowego (`apps/web/src/lib/starter-data.ts`).
 - **Wyceny AI:** do 6 zdjęć (zmniejszanych w przeglądarce) i opis prac. AI proponuje pozycje z ilościami i cenami, z oznaczeniem, czy cena pochodzi z katalogu, czy jest szacunkowa, plus założenia i pytania do klienta. Do wyceny trafia tylko to, co zaznaczysz.
 - **Strona dla klienta:** oferta z kwotą i przyciskiem akceptacji na górze, akceptacja online z imieniem i godziną, prośba o rozpoczęcie prac przed upływem 14 dni, potwierdzanie prac dodatkowych, terminy i płatności. Działa bez logowania, przez link z losowym kluczem.
 - **Prace dodatkowe:** wycena dopisywana po akceptacji oferty, klient potwierdza ją u siebie.

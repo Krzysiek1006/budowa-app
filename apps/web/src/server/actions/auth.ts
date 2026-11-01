@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { companies, users } from "@/db/schema";
+import { companies, quoteTemplates, users } from "@/db/schema";
 import { isoInPoland } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import {
@@ -18,7 +18,7 @@ import {
 import { PLANS } from "@/lib/plans";
 import { newId } from "@/server/ids";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/server/limits";
-import { addSampleData, addStarterPriceList } from "@/server/sample-data";
+import { addSampleData, addStarterCatalog, addStarterTemplates } from "@/server/sample-data";
 import { checkbox, email, parseForm, text } from "@/server/validation";
 
 /** Błąd unikalności z SQLite, także opakowany przez Drizzle (pole `cause`). */
@@ -65,7 +65,7 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     if (isUniqueViolation(error)) return accountExists;
     throw error;
   }
-  await addStarterPriceList(companyId);
+  await addStarterCatalog(companyId);
   if (sampleData) await addSampleData(companyId, plan);
 
   await startSession(userId);
@@ -154,8 +154,16 @@ export async function demoLogin() {
       // Losowe hasło, którego nikt nie zna: do demo wchodzi się tylko tym przyciskiem.
       passwordHash: await hashPassword(newId() + newId()),
     });
-    await addStarterPriceList(companyId);
+    await addStarterCatalog(companyId);
     await addSampleData(companyId, "firma");
+  } else if (existing) {
+    // Demo bez szablonów (założone przed ich wprowadzeniem albo ktoś usunął wszystkie) dostaje startowe.
+    const [template] = await db
+      .select({ id: quoteTemplates.id })
+      .from(quoteTemplates)
+      .where(eq(quoteTemplates.companyId, existing.companyId))
+      .limit(1);
+    if (!template) await addStarterTemplates(existing.companyId);
   }
   await startSession(user.id);
   redirect("/panel");

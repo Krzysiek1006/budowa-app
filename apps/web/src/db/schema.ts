@@ -185,6 +185,36 @@ export const quoteLines = sqliteTable(
   (t) => [index("quote_lines_quote_idx").on(t.quoteId)],
 );
 
+/** Szablon wyceny: zestaw pozycji wstawiany do wyceny jednym kliknięciem, np. „Łazienka standard”. */
+export const quoteTemplates = sqliteTable(
+  "quote_templates",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("quote_templates_company_name_unique").on(t.companyId, t.name)],
+);
+
+export const quoteTemplateLines = sqliteTable(
+  "quote_template_lines",
+  {
+    id: text("id").primaryKey(),
+    templateId: text("template_id")
+      .notNull()
+      .references(() => quoteTemplates.id, { onDelete: "cascade" }),
+    position: integer("position").notNull(),
+    name: text("name").notNull(),
+    unit: text("unit", { enum: UNIT }).notNull(),
+    quantityMilli: integer("quantity_milli").notNull(),
+    unitPriceCents: integer("unit_price_cents").notNull(),
+  },
+  (t) => [index("quote_template_lines_template_idx").on(t.templateId)],
+);
+
 export const changeOrders = sqliteTable(
   "change_orders",
   {
@@ -475,6 +505,14 @@ export const quotesRelations = relations(quotes, ({ one, many }) => ({
 
 export const quoteLinesRelations = relations(quoteLines, ({ one }) => ({
   quote: one(quotes, { fields: [quoteLines.quoteId], references: [quotes.id] }),
+}));
+
+export const quoteTemplatesRelations = relations(quoteTemplates, ({ many }) => ({
+  lines: many(quoteTemplateLines),
+}));
+
+export const quoteTemplateLinesRelations = relations(quoteTemplateLines, ({ one }) => ({
+  template: one(quoteTemplates, { fields: [quoteTemplateLines.templateId], references: [quoteTemplates.id] }),
 }));
 
 export const changeOrdersRelations = relations(changeOrders, ({ one }) => ({

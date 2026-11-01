@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { changeOrders, companies, jobs, quoteLines, quotes } from "@/db/schema";
+import { changeOrders, companies, jobs, quoteLines, quotes, quoteTemplateLines, quoteTemplates } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { UNITS } from "@/lib/labels";
 import { formatPLN, VAT_RATES } from "@/lib/money";
@@ -15,22 +15,24 @@ import { checkbox, money, optionalText, parseForm, text } from "@/server/validat
 
 // ---------- Wycena ----------
 
+const quoteLinesSchema = z
+  .array(
+    z.object({
+      name: z.string().trim().min(1, "Każda pozycja musi mieć nazwę.").max(300),
+      unit: z.enum(UNITS),
+      quantityMilli: z.number().int().min(0).max(1_000_000_000),
+      unitPriceCents: z.number().int().min(0).max(100_000_000_00),
+    }),
+  )
+  .max(200, "Najwyżej 200 pozycji.");
+
 const saveQuoteSchema = z.object({
   jobId: z.string().min(1),
   vatRate: z.enum(VAT_RATES),
   validDays: z.number().int().min(1).max(365),
   depositCents: z.number().int().min(0).max(100_000_000_00).nullable(),
   terms: z.string().trim().max(4000),
-  lines: z
-    .array(
-      z.object({
-        name: z.string().trim().min(1, "Każda pozycja musi mieć nazwę.").max(300),
-        unit: z.enum(UNITS),
-        quantityMilli: z.number().int().min(0).max(1_000_000_000),
-        unitPriceCents: z.number().int().min(0).max(100_000_000_00),
-      }),
-    )
-    .max(200, "Najwyżej 200 pozycji."),
+  lines: quoteLinesSchema,
 });
 
 export type SaveQuoteInput = z.input<typeof saveQuoteSchema>;
@@ -121,6 +123,67 @@ export async function withdrawQuote(formData: FormData) {
     .where(and(eq(quotes.jobId, jobId), eq(quotes.status, "sent")))
     .returning({ id: quotes.id });
   if (result.length) await logEvent(user.company.id, jobId, "Oferta wycofana do poprawek.", true);
+  refresh();
+}
+
+// ---------- Szablony wycen ----------
+
+const MAX_TEMPLATES = 100;
+
+const saveTemplateSchema = z.object({
+  name: z.string().trim().min(1, "Wpisz nazwę szablonu.").max(120, "Nazwa szablonu może mieć najwyżej 120 znaków."),
+  lines: quoteLinesSchema.min(1, "Dodaj do wyceny co najmniej jedną pozycję."),
+});
+
+export type SaveTemplateInput = z.input<typeof saveTemplateSchema>;
+
+/** Pozycje z wyceny zapisane pod nazwą. Ta sama nazwa podmienia pozycje istniejącego szablonu. */
+export async function saveQuoteTemplate(input: SaveTemplateInput): Promise<SaveQuoteResult> {
+  const user = await requireUser();
+  const parsed = saveTemplateSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]?.message ?? "Nie udało się zapisać szablonu." };
+  const { name, lines } = parsed.data;
+  const companyId = user.company.id;
+  const db = await getDb();
+
+  const [[existing], [{ total }]] = await Promise.all([
+    db
+      .select({ id: quoteTemplates.id })
+      .from(quoteTemplates)
+      .where(and(eq(quoteTemplates.companyId, companyId), eq(quoteTemplates.name, name)))
+      .limit(1),
+    db.select({ total: count() }).from(quoteTemplates).where(eq(quoteTemplates.companyId, companyId)),
+  ]);
+  if (!existing && total >= MAX_TEMPLATES) {
+    return { ok: false, message: `Masz już ${MAX_TEMPLATES} szablonów. Usuń nieużywane w katalogu stawek albo zapisz pod nazwą istniejącego.` };
+  }
+
+  await db.transaction(async (tx) => {
+    // Wstawienie albo istniejący szablon o tej nazwie, bez wyścigu przy dwóch zapisach naraz.
+    const [template] = await tx
+      .insert(quoteTemplates)
+      .values({ id: newId(), companyId, name })
+      .onConflictDoUpdate({ target: [quoteTemplates.companyId, quoteTemplates.name], set: { name } })
+      .returning({ id: quoteTemplates.id });
+    await tx.delete(quoteTemplateLines).where(eq(quoteTemplateLines.templateId, template.id));
+    await tx.insert(quoteTemplateLines).values(lines.map((line, position) => ({ id: newId(), templateId: template.id, position, ...line })));
+  });
+  refresh();
+  return {
+    ok: true,
+    message: existing
+      ? `Szablon „${name}” ma teraz pozycje z tej wyceny.`
+      : `Zapisano szablon „${name}”. Wstawisz go w każdej wycenie przez „Wstaw szablon…”.`,
+  };
+}
+
+export async function deleteQuoteTemplate(formData: FormData) {
+  const user = await requireUser();
+  const db = await getDb();
+  // Pozycje szablonu usuwa baza razem z nim.
+  await db
+    .delete(quoteTemplates)
+    .where(and(eq(quoteTemplates.id, String(formData.get("templateId") ?? "")), eq(quoteTemplates.companyId, user.company.id)));
   refresh();
 }
 

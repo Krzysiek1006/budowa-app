@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useMemo, useRef, useState, useTransition } from "react";
-import { ArrowDown, ArrowUp, CircleCheck, Plus, Save, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookmarkPlus, CircleCheck, Plus, Save, Send, Trash2, TriangleAlert, Undo2 } from "lucide-react";
 import { FormAlert, SubmitButton } from "@/components/panel/forms";
 import { OfferStatusChip } from "@/components/panel/primitives";
 import { ShareLink } from "@/components/panel/share-link";
 import { buttonClasses } from "@/components/ui";
 import { initialFormState } from "@/lib/form-state";
-import { UNITS, unitLabel, vatHint, vatLabel, type DecisionStatus, type Unit } from "@/lib/labels";
+import { plural, UNITS, unitLabel, vatHint, vatLabel, type DecisionStatus, type Unit } from "@/lib/labels";
 import {
   amountInputValue,
   formatPLN,
@@ -21,8 +21,17 @@ import {
   type VatRate,
 } from "@/lib/money";
 import type { DraftLine } from "@/lib/ai-quote";
-import { saveQuote, sendQuote, withdrawQuote, type SaveQuoteResult } from "@/server/actions/quotes";
+import { saveQuote, saveQuoteTemplate, sendQuote, withdrawQuote, type SaveQuoteResult, type SaveTemplateInput } from "@/server/actions/quotes";
 import { AiQuotePanel, type AiMode } from "./ai-quote-panel";
+
+/** Pozycja w postaci zapisanej w bazie: w wycenie i w szablonie. */
+type SavedLine = { name: string; unit: Unit; quantityMilli: number; unitPriceCents: number };
+
+export interface QuoteTemplateOption {
+  id: string;
+  name: string;
+  lines: SavedLine[];
+}
 
 export interface QuoteEditorProps {
   jobId: string;
@@ -35,7 +44,7 @@ export interface QuoteEditorProps {
     validDays: number;
     depositCents: number | null;
     terms: string | null;
-    lines: { name: string; unit: Unit; quantityMilli: number; unitPriceCents: number }[];
+    lines: SavedLine[];
     sentLabel: string | null;
     decidedLabel: string | null;
     decidedName: string | null;
@@ -43,6 +52,7 @@ export interface QuoteEditorProps {
     earlyStartRequested: boolean;
   } | null;
   catalog: { id: string; name: string; unit: Unit; priceCents: number }[];
+  templates: QuoteTemplateOption[];
   suggestedVat: { rate: VatRate; reason: string } | null;
   share: { url: string; phone: string | null; email: string | null };
   ai: AiMode;
@@ -64,18 +74,16 @@ function takeLastResult(jobId: string) {
   return result;
 }
 
-/** Klucze z pozycji na liście: takie same na serwerze i w przeglądarce, więc identyfikatory pól się zgadzają. */
-function toEditorLines(lines: NonNullable<QuoteEditorProps["quote"]>["lines"]): EditorLine[] {
-  return lines.map((line, index) => ({
-    key: `line-${index + 1}`,
-    name: line.name,
-    unit: line.unit,
-    quantity: quantityInputValue(line.quantityMilli),
-    price: amountInputValue(line.unitPriceCents),
-  }));
+function fromSaved(line: SavedLine): Omit<EditorLine, "key"> {
+  return { name: line.name, unit: line.unit, quantity: quantityInputValue(line.quantityMilli), price: amountInputValue(line.unitPriceCents) };
 }
 
-export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, suggestedVat, share, ai }: QuoteEditorProps) {
+/** Klucze z pozycji na liście: takie same na serwerze i w przeglądarce, więc identyfikatory pól się zgadzają. */
+function toEditorLines(lines: SavedLine[]): EditorLine[] {
+  return lines.map((line, index) => ({ key: `line-${index + 1}`, ...fromSaved(line) }));
+}
+
+export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, templates, suggestedVat, share, ai }: QuoteEditorProps) {
   const locked = quote?.status === "accepted";
   const [lines, setLines] = useState<EditorLine[]>(() => (quote ? toEditorLines(quote.lines) : []));
   const [vatRate, setVatRate] = useState<VatRate>(quote?.vatRate ?? suggestedVat?.rate ?? "8");
@@ -83,6 +91,7 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
   const [deposit, setDeposit] = useState(quote?.depositCents ? amountInputValue(quote.depositCents) : "");
   const [terms, setTerms] = useState(quote?.terms ?? "");
   const [result, setResult] = useState<SaveQuoteResult | null>(() => takeLastResult(jobId));
+  const [inserted, setInserted] = useState("");
   const [saving, startSaving] = useTransition();
   const lastAdded = useRef<string | null>(null);
   const addedCount = useRef(0);
@@ -106,10 +115,14 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
     parsed.filter((line) => line.valueCents !== null).map((line) => ({ quantityMilli: line.quantityMilli!, unitPriceCents: line.unitPriceCents! })),
     vatRate,
   );
+  const linesInvalid = parsed.some((line) => line.valueCents === null || line.nameError);
+  const savedLines: SavedLine[] | null = linesInvalid
+    ? null
+    : parsed.map((line) => ({ name: line.name.trim(), unit: line.unit, quantityMilli: line.quantityMilli!, unitPriceCents: line.unitPriceCents! }));
   const depositCents = deposit.trim() ? parseMoneyToCents(deposit) : null;
   const validDaysNumber = Number(validDays);
   const invalid =
-    parsed.some((line) => line.valueCents === null || line.nameError) ||
+    linesInvalid ||
     (deposit.trim() !== "" && depositCents === null) ||
     !Number.isInteger(validDaysNumber) ||
     validDaysNumber < 1 ||
@@ -163,15 +176,24 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
     setLines((current) => [...current, { key, name: "", unit: "m2", quantity: "1", price: "", ...line }]);
   }
 
-  /** Pozycje zaproponowane przez AI trafiają na koniec listy; zapisuje się je razem z resztą. */
+  /** Pozycje z AI albo z szablonu trafiają na koniec listy; zapisuje się je razem z resztą. */
+  function appendLines(newLines: Omit<EditorLine, "key">[]) {
+    const added = newLines.map((line) => {
+      addedCount.current += 1;
+      return { key: `new-${addedCount.current}`, ...line };
+    });
+    setLines((current) => [...current, ...added]);
+  }
+
   function addDraftLines(draftLines: DraftLine[]) {
-    setLines((current) => [
-      ...current,
-      ...draftLines.map((line) => {
-        addedCount.current += 1;
-        return { key: `new-${addedCount.current}`, name: line.name, unit: line.unit, quantity: line.quantity, price: line.price };
-      }),
-    ]);
+    appendLines(draftLines.map(({ name, unit, quantity, price }) => ({ name, unit, quantity, price })));
+  }
+
+  function insertTemplate(template: QuoteTemplateOption) {
+    appendLines(template.lines.map(fromSaved));
+    setInserted(
+      `Wstawiono ${plural(template.lines.length, "pozycję", "pozycje", "pozycji")} z szablonu „${template.name}”. Popraw ilości i zapisz wycenę.`,
+    );
   }
 
   function save() {
@@ -181,22 +203,11 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
     }
     const snapshot = payload;
     startSaving(async () => {
-      const response = await saveQuote({
-        jobId,
-        vatRate,
-        validDays: validDaysNumber,
-        depositCents,
-        terms,
-        lines: parsed.map((line) => ({
-          name: line.name.trim(),
-          unit: line.unit,
-          quantityMilli: line.quantityMilli!,
-          unitPriceCents: line.unitPriceCents!,
-        })),
-      });
+      const response = await saveQuote({ jobId, vatRate, validDays: validDaysNumber, depositCents, terms, lines: savedLines ?? [] });
       setResult(response);
       if (response.ok) {
         setSavedPayload(snapshot);
+        setInserted("");
         lastResults.set(jobId, response);
       }
     });
@@ -340,36 +351,71 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
             </div>
           ) : (
             <p className="px-4 py-6 text-sm text-ink-muted sm:px-5">
-              Wycena jest pusta. Dodaj pozycje z katalogu stawek albo wpisz własne.
+              {templates.length
+                ? "Wycena jest pusta. Wstaw szablon, dodaj pozycje z katalogu stawek albo wpisz własne."
+                : "Wycena jest pusta. Dodaj pozycje z katalogu stawek albo wpisz własne."}
             </p>
           )}
 
-          {!locked ? (
-            <div className="flex flex-col gap-2 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:px-5">
-              <label htmlFor="add-from-catalog" className="sr-only">
-                Dodaj pozycję z katalogu stawek
-              </label>
-              <select
-                id="add-from-catalog"
-                value=""
-                onChange={(event) => {
-                  const item = catalog.find((entry) => entry.id === event.target.value);
-                  if (item) addLine({ name: item.name, unit: item.unit, quantity: "1", price: amountInputValue(item.priceCents) });
-                }}
-                className="h-11 min-w-0 rounded-md border border-line-strong bg-surface px-3 sm:flex-1"
-              >
-                <option value="">Dodaj z katalogu stawek…</option>
-                {catalog.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.name}, {formatPLN(item.priceCents)}
-                    {item.unit === "ryczalt" ? ", ryczałt" : `/${unitLabel[item.unit]}`}
-                  </option>
-                ))}
-              </select>
-              <button type="button" onClick={() => addLine()} className={buttonClasses("secondary", "md")}>
-                <Plus aria-hidden="true" size={16} strokeWidth={2} />
-                Własna pozycja
-              </button>
+          {!locked || lines.length ? (
+            <div className="space-y-3 border-t border-line px-4 py-3 sm:px-5">
+              {!locked ? (
+                <div className="flex flex-col gap-2 md:flex-row md:items-center">
+                  {templates.length ? (
+                    <>
+                      <label htmlFor="add-template" className="sr-only">
+                        Wstaw wszystkie pozycje z szablonu
+                      </label>
+                      <select
+                        id="add-template"
+                        value=""
+                        onChange={(event) => {
+                          const template = templates.find((entry) => entry.id === event.target.value);
+                          if (template) insertTemplate(template);
+                        }}
+                        className="h-11 min-w-0 rounded-md border border-line-strong bg-surface px-3 md:flex-1"
+                      >
+                        <option value="">Wstaw szablon…</option>
+                        {templates.map((template) => (
+                          <option key={template.id} value={template.id}>
+                            {template.name}, {plural(template.lines.length, "pozycja", "pozycje", "pozycji")}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : null}
+                  <label htmlFor="add-from-catalog" className="sr-only">
+                    Dodaj pozycję z katalogu stawek
+                  </label>
+                  <select
+                    id="add-from-catalog"
+                    value=""
+                    onChange={(event) => {
+                      const item = catalog.find((entry) => entry.id === event.target.value);
+                      if (item) addLine({ name: item.name, unit: item.unit, quantity: "1", price: amountInputValue(item.priceCents) });
+                    }}
+                    className="h-11 min-w-0 rounded-md border border-line-strong bg-surface px-3 md:flex-1"
+                  >
+                    <option value="">Dodaj z katalogu stawek…</option>
+                    {catalog.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}, {formatPLN(item.priceCents)}
+                        {item.unit === "ryczalt" ? ", ryczałt" : `/${unitLabel[item.unit]}`}
+                      </option>
+                    ))}
+                  </select>
+                  <button type="button" onClick={() => addLine()} className={buttonClasses("secondary", "md")}>
+                    <Plus aria-hidden="true" size={16} strokeWidth={2} />
+                    Własna pozycja
+                  </button>
+                </div>
+              ) : null}
+              <p aria-live="polite" className="text-sm empty:hidden">
+                {inserted}
+              </p>
+              {lines.length ? (
+                <SaveAsTemplate lines={savedLines} suggestedName={jobTitle} templateNames={templates.map((template) => template.name)} />
+              ) : null}
             </div>
           ) : null}
         </section>
@@ -499,6 +545,136 @@ export function QuoteEditor({ jobId, jobTitle, companyName, quote, catalog, sugg
       </form>
 
       <SharePanel jobId={jobId} jobTitle={jobTitle} companyName={companyName} quote={quote} share={share} dirty={dirty} hasLines={lines.length > 0} />
+    </div>
+  );
+}
+
+/** Zapis pozycji jako szablonu bez osobnego formularza: pole jest w formularzu wyceny, więc Enter zapisuje tylko szablon. */
+function SaveAsTemplate({
+  lines,
+  suggestedName,
+  templateNames,
+}: {
+  lines: SaveTemplateInput["lines"] | null;
+  suggestedName: string;
+  templateNames: string[];
+}) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [result, setResult] = useState<SaveQuoteResult | null>(null);
+  const [saving, startSaving] = useTransition();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef(false);
+  const trimmed = name.trim();
+  const replaces = templateNames.includes(trimmed);
+
+  useEffect(() => {
+    if (open) {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      toggleRef.current?.focus();
+    }
+  }, [open]);
+
+  function close() {
+    returnFocus.current = true;
+    setOpen(false);
+  }
+
+  function cancel() {
+    setResult(null);
+    close();
+  }
+
+  function save() {
+    if (saving) return;
+    if (!lines) {
+      setResult({ ok: false, message: "Popraw zaznaczone pozycje, zanim zapiszesz szablon." });
+      return;
+    }
+    if (!trimmed) {
+      setResult({ ok: false, message: "Wpisz nazwę szablonu." });
+      return;
+    }
+    startSaving(async () => {
+      const response = await saveQuoteTemplate({ name: trimmed, lines });
+      setResult(response);
+      if (response.ok) close();
+    });
+  }
+
+  if (!open) {
+    return (
+      <div className="space-y-2">
+        <button
+          ref={toggleRef}
+          type="button"
+          onClick={() => {
+            setName((current) => current || suggestedName);
+            setResult(null);
+            setOpen(true);
+          }}
+          className={buttonClasses("quiet", "md")}
+        >
+          <BookmarkPlus aria-hidden="true" size={16} strokeWidth={1.75} />
+          Zapisz jako szablon
+        </button>
+        <FormAlert state={result ?? {}} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-md border border-line bg-page p-3">
+      <label htmlFor="template-name" className="mb-1 block text-sm font-medium">
+        Nazwa szablonu
+      </label>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          ref={inputRef}
+          id="template-name"
+          value={name}
+          maxLength={120}
+          autoComplete="off"
+          onChange={(event) => {
+            setName(event.target.value);
+            if (result && !result.ok) setResult(null);
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              save();
+            } else if (event.key === "Escape") {
+              event.preventDefault();
+              cancel();
+            }
+          }}
+          aria-describedby="template-name-hint"
+          className="h-11 min-w-0 rounded-md border border-line-strong bg-surface px-3 sm:flex-1"
+        />
+        <div className="flex gap-2">
+          <button type="button" onClick={save} disabled={saving} className={buttonClasses("secondary", "md", "flex-1 sm:flex-none")}>
+            <BookmarkPlus aria-hidden="true" size={16} strokeWidth={1.75} />
+            {saving ? "Zapisywanie…" : replaces ? "Zastąp szablon" : "Zapisz szablon"}
+          </button>
+          <button type="button" onClick={cancel} className={buttonClasses("quiet", "md")}>
+            Anuluj
+          </button>
+        </div>
+      </div>
+      <p id="template-name-hint" className="mt-1.5 text-xs text-ink-muted">
+        {replaces
+          ? "Szablon o tej nazwie już jest. Zapis zastąpi jego pozycje pozycjami z tej wyceny."
+          : "Szablon zapamięta wszystkie pozycje z ilościami i cenami. Wstawisz go potem w każdej wycenie."}
+      </p>
+      {result && !result.ok ? (
+        <div className="mt-2">
+          <FormAlert state={result} />
+        </div>
+      ) : null}
     </div>
   );
 }

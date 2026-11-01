@@ -13,6 +13,8 @@ import {
   priceItems,
   quoteLines,
   quotes,
+  quoteTemplateLines,
+  quoteTemplates,
   subcontractors,
   subcontracts,
   timeEntries,
@@ -24,29 +26,23 @@ import { addDays, eachDay, isoInPoland, isWeekend, polishHoliday, type ISODate }
 import type { Unit } from "@/lib/labels";
 import { addMonths, earningsCents, monthOf, monthRange } from "@/lib/payroll";
 import type { Plan } from "@/lib/plans";
+import { STARTER_PRICE_LIST, starterTemplates } from "@/lib/starter-data";
 import { newId, newPublicToken } from "./ids";
 
-/** Przykładowe stawki netto do katalogu. Do zmiany przez firmę. */
-export const STARTER_PRICE_LIST: { name: string; unit: Unit; priceCents: number }[] = [
-  { name: "Malowanie ścian, 2 warstwy", unit: "m2", priceCents: 2400 },
-  { name: "Malowanie sufitów, 2 warstwy", unit: "m2", priceCents: 2800 },
-  { name: "Gruntowanie", unit: "m2", priceCents: 400 },
-  { name: "Gładź gipsowa na ścianach", unit: "m2", priceCents: 4500 },
-  { name: "Szpachlowanie ubytków", unit: "m2", priceCents: 1200 },
-  { name: "Układanie płytek ściennych", unit: "m2", priceCents: 13000 },
-  { name: "Układanie płytek podłogowych", unit: "m2", priceCents: 12000 },
-  { name: "Fugowanie", unit: "m2", priceCents: 1500 },
-  { name: "Panele podłogowe z montażem", unit: "m2", priceCents: 3500 },
-  { name: "Montaż listew przypodłogowych", unit: "mb", priceCents: 1800 },
-  { name: "Zabezpieczenie podłóg i mebli, sprzątanie", unit: "ryczalt", priceCents: 35000 },
-  { name: "Wywóz gruzu", unit: "kpl", priceCents: 45000 },
-  { name: "Montaż klimatyzatora split", unit: "szt", priceCents: 120000 },
-  { name: "Czyszczenie kostki brukowej", unit: "m2", priceCents: 900 },
-];
-
-export async function addStarterPriceList(companyId: string) {
+/** Przykładowe stawki i szablony wycen dla nowej firmy. */
+export async function addStarterCatalog(companyId: string) {
   const db = await getDb();
   await db.insert(priceItems).values(STARTER_PRICE_LIST.map((item) => ({ id: newId(), companyId, ...item })));
+  await addStarterTemplates(companyId);
+}
+
+export async function addStarterTemplates(companyId: string) {
+  const db = await getDb();
+  const templates = starterTemplates().map((template) => ({ id: newId(), ...template }));
+  await db.insert(quoteTemplates).values(templates.map(({ id, name }) => ({ id, companyId, name })));
+  await db.insert(quoteTemplateLines).values(
+    templates.flatMap((template) => template.lines.map((line, position) => ({ id: newId(), templateId: template.id, position, ...line }))),
+  );
 }
 
 type Line = { name: string; unit: Unit; qty: number; price: number };

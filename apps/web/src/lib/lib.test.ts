@@ -18,6 +18,7 @@ import { plural } from "./labels.ts";
 import { normalizeNip } from "./nip.ts";
 import { addMonths, earningsCents, formatHours, formatMonth, monthRange, parseHoursToMinutes, summarizeMonth } from "./payroll.ts";
 import { planFeatures } from "./plans.ts";
+import { STARTER_PRICE_LIST, starterTemplates } from "./starter-data.ts";
 import { assignmentsForWorker, earliestWorkDate, workDateAllowed } from "./worker-app.ts";
 import {
   amountInputValue,
@@ -362,4 +363,23 @@ test("aplikacja pracownika: okno dni do wpisywania i terminy pracownika", () => 
     assignmentsForWorker(assignments, "w1", null).map((assignment) => assignment.id),
     ["jego"],
   );
+});
+
+test("szablony startowe: pozycje z katalogu startowego, z ceną i ilością", () => {
+  const templates = starterTemplates();
+  assert.ok(templates.length >= 3);
+  assert.equal(new Set(templates.map((template) => template.name)).size, templates.length, "nazwy bez powtórzeń");
+  for (const template of templates) {
+    assert.match(template.name, /\(przykład\)$/, "widać, że to przykład");
+    assert.ok(template.lines.length > 0);
+    for (const line of template.lines) {
+      const item = STARTER_PRICE_LIST.find((entry) => entry.name === line.name);
+      assert.ok(item, line.name);
+      assert.equal(line.unit, item.unit);
+      assert.equal(line.unitPriceCents, item.priceCents);
+      assert.ok(line.quantityMilli > 0);
+    }
+  }
+  const painting = templates.find((template) => template.name.startsWith("Malowanie mieszkania"));
+  assert.equal(plural(painting!.lines.length, "pozycja", "pozycje", "pozycji"), "5 pozycji");
 });

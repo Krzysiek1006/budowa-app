@@ -7,7 +7,7 @@ import type { VatRate } from "@/lib/money";
 import { aiConfigured } from "@/server/ai";
 import { requireUser } from "@/server/auth";
 import { clientPageUrl } from "@/server/origin";
-import { getJob, listPriceItems } from "@/server/queries";
+import { getJob, listPriceItems, listQuoteTemplates } from "@/server/queries";
 import { QuoteEditor } from "./quote-editor";
 
 export const metadata: Metadata = { title: "Wycena" };
@@ -42,7 +42,11 @@ function suggestVat(propertyType: string, area: number | null): { rate: VatRate;
 async function Quote({ params }: { params: Params }) {
   const { id } = await params;
   const user = await requireUser();
-  const [job, catalog] = await Promise.all([getJob(user.company.id, id), listPriceItems(user.company.id)]);
+  const [job, catalog, templates] = await Promise.all([
+    getJob(user.company.id, id),
+    listPriceItems(user.company.id),
+    listQuoteTemplates(user.company.id),
+  ]);
   if (!job) notFound();
   const quote = job.quote;
 
@@ -76,6 +80,11 @@ async function Quote({ params }: { params: Params }) {
           : null
       }
       catalog={catalog.map((item) => ({ id: item.id, name: item.name, unit: item.unit, priceCents: item.priceCents }))}
+      templates={templates.map((template) => ({
+        id: template.id,
+        name: template.name,
+        lines: template.lines.map(({ name, unit, quantityMilli, unitPriceCents }) => ({ name, unit, quantityMilli, unitPriceCents })),
+      }))}
       suggestedVat={suggestVat(job.propertyType, job.usableArea)}
       share={{ url: await clientPageUrl(job.clientToken), phone: job.client.phone, email: job.client.email }}
       // Bez klucza API: w wersji testowej przykład działania, w produkcji tylko informacja.
