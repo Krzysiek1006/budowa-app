@@ -15,6 +15,13 @@
       "when": 1793363823823,
       "tag": "0001_pakiety_pracownicy_podwykonawcy",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1793556951421,
+      "tag": "0002_limity",
+      "breakpoints": true
     }
   ]
 }

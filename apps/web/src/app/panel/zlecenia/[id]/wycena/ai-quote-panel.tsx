@@ -356,6 +356,11 @@ export function AiQuotePanel({ jobId, mode, onApply }: { jobId: string; mode: Ai
                 Dodano {plural(applied.count, "pozycję", "pozycje", "pozycji")} do wyceny poniżej. Sprawdź ilości i zapisz wycenę.
               </p>
             ) : null}
+            {typeof state.remaining === "number" && state.limit ? (
+              <p className="text-xs text-ink-muted">
+                Pozostało {state.remaining} z {state.limit} szkiców AI na dobę.
+              </p>
+            ) : null}
           </div>
         ) : null}
 

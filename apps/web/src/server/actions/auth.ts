@@ -16,6 +16,7 @@ import {
 } from "@/server/auth";
 import { PLANS } from "@/lib/plans";
 import { newId } from "@/server/ids";
+import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/server/limits";
 import { addSampleData, addStarterPriceList } from "@/server/sample-data";
 import { checkbox, email, parseForm, text } from "@/server/validation";
 
@@ -80,6 +81,15 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   if (!parsed.success) return parsed.state;
   const { email: address, password } = parsed.data;
 
+  const ip = await clientIp();
+  if (await loginBlocked(address, ip)) {
+    return {
+      ok: false,
+      message: "Za dużo nieudanych prób logowania. Odczekaj 15 minut i spróbuj ponownie.",
+      values: { email: address },
+    };
+  }
+
   const db = await getDb();
   const [user] = await db
     .select({ id: users.id, passwordHash: users.passwordHash })
@@ -88,9 +98,11 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
     .limit(1);
   const valid = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstDummy(password);
   if (!user || !valid) {
+    await recordFailedLogin(address, ip);
     return { ok: false, message: "Nieprawidłowy e-mail lub hasło.", values: { email: address } };
   }
 
+  await clearFailedLogins(address);
   await startSession(user.id);
   redirect("/panel");
 }

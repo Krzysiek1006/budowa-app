@@ -89,6 +89,8 @@ Wzór jest w `apps/web/.env.example`. Lokalnie nic nie trzeba ustawiać.
 | `DB_AUTO_MIGRATE` | `0` wyłącza automatyczne migracje bazy przy pierwszym połączeniu. |
 | `ANTHROPIC_API_KEY` | Klucz do wycen AI. |
 | `AI_QUOTE_MODEL` | Opcjonalnie inny model do wycen AI. |
+| `AI_DAILY_LIMIT` | Ile szkiców AI może przygotować jedna firma w ciągu doby. Domyślnie 20. |
+| `AI_DAILY_LIMIT_TOTAL` | Ile szkiców AI łącznie w całym serwisie w ciągu doby. Domyślnie 100. |
 
 ## Wdrożenie
 
@@ -98,7 +100,7 @@ Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. 
 
 1. Teksty prawne na stronie klienta, czyli akceptacja oferty, prawo odstąpienia i prośba o wcześniejsze rozpoczęcie prac, powinien sprawdzić prawnik.
 2. Brakuje resetu hasła i potwierdzania adresu e-mail. Do tego potrzebna jest wysyłka e-maili.
-3. Logowanie nie ma jeszcze limitu prób. Trzeba go dodać przed publicznym startem. Wyceny AI też warto ograniczyć (liczba zapytań na firmę), bo każde kosztuje.
+3. Limity są podstawowe: 5 nieudanych logowań na adres e-mail (i 20 z jednego IP) w ciągu 15 minut oraz dobowe limity szkiców AI. Przy większym ruchu przyda się też ochrona przed masowym zakładaniem kont.
 4. Pakiety nie mają płatności ani limitów. Ceny i warunki trzeba ustalić, zanim pojawią się w programie.
 5. Program nie wysyła sam SMS-ów ani e-maili. Link do oferty wysyła się przyciskami SMS, WhatsApp albo e-mail z telefonu lub komputera.
 6. Nie ma jeszcze faktur i KSeF, kont dla pracowników, eksportu listy płac ani usuwania zleceń.

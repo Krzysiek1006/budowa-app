@@ -520,3 +520,29 @@ export const paymentsRelations = relations(payments, ({ one }) => ({
 export const jobEventsRelations = relations(jobEvents, ({ one }) => ({
   job: one(jobs, { fields: [jobEvents.jobId], references: [jobs.id] }),
 }));
+
+/** Zapytania o szkic wyceny AI: do limitu na dobę dla firmy i dla całego serwisu (koszt płaci właściciel klucza API). */
+export const aiRequests = sqliteTable(
+  "ai_requests",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    photos: integer("photos").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("ai_requests_company_created_idx").on(t.companyId, t.createdAt), index("ai_requests_created_idx").on(t.createdAt)],
+);
+
+/** Nieudane logowania z ostatnich minut: blokada zgadywania haseł. Starsze niż doba są usuwane. */
+export const loginAttempts = sqliteTable(
+  "login_attempts",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    ip: text("ip"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("login_attempts_email_idx").on(t.email, t.createdAt), index("login_attempts_ip_idx").on(t.ip, t.createdAt)],
+);

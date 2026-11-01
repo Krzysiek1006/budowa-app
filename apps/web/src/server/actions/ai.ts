@@ -9,6 +9,7 @@ import { aiConfigured, generateQuoteDraft, type ImageMediaType } from "@/server/
 import { requireUser } from "@/server/auth";
 import { newId } from "@/server/ids";
 import { logEvent } from "@/server/job-access";
+import { reserveAiRequest } from "@/server/limits";
 import { listPriceItems } from "@/server/queries";
 
 export interface AiQuoteState {
@@ -18,6 +19,9 @@ export interface AiQuoteState {
   /** Przykład bez AI (wersja testowa bez klucza API). */
   example?: boolean;
   resultKey?: string;
+  /** Ile szkiców AI firma może jeszcze przygotować w ciągu doby, i jaki jest limit. */
+  remaining?: number;
+  limit?: number;
 }
 
 const IMAGE_TYPES: ImageMediaType[] = ["image/jpeg", "image/png", "image/webp", "image/gif"];
@@ -54,6 +58,9 @@ export async function draftQuoteWithAi(_prev: AiQuoteState, formData: FormData):
     return { ok: false, message: "Wycena AI nie jest jeszcze włączona: brakuje klucza ANTHROPIC_API_KEY na serwerze." };
   }
 
+  const reservation = await reserveAiRequest(companyId, photos.length);
+  if (!reservation.ok) return { ok: false, message: reservation.message };
+
   const images = await Promise.all(
     photos.map(async (photo) => ({
       mediaType: photo.type as ImageMediaType,
@@ -69,5 +76,5 @@ export async function draftQuoteWithAi(_prev: AiQuoteState, formData: FormData):
       photos.length ? `, ${plural(photos.length, "zdjęcie", "zdjęcia", "zdjęć")}` : ""
     }.`,
   );
-  return { ok: true, draft: result.draft, resultKey: newId() };
+  return { ok: true, draft: result.draft, resultKey: newId(), remaining: reservation.remaining, limit: reservation.limit };
 }

@@ -12,6 +12,9 @@ import { QuoteEditor } from "./quote-editor";
 
 export const metadata: Metadata = { title: "Wycena" };
 
+/** Szkic wyceny AI ze zdjęciami trwa dłużej niż zwykłe zapytanie; na hostingu nie może go uciąć domyślny limit czasu. */
+export const maxDuration = 300;
+
 type Params = Promise<{ id: string }>;
 
 export default function QuotePage({ params }: { params: Params }) {
