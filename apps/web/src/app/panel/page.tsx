@@ -149,8 +149,8 @@ async function Dashboard() {
         {data.payrollRemainingCents !== null ? (
           <Tile
             className="md:col-span-3"
-            href="/panel/pracownicy"
-            label={`Do wypłaty za ${formatMonth(data.month).split(" ")[0]}`}
+            href={data.payrollMonth === data.month ? "/panel/pracownicy" : `/panel/pracownicy?miesiac=${data.payrollMonth}`}
+            label={`Do wypłaty za ${formatMonth(data.payrollMonth).split(" ")[0]}`}
             value={formatPLN(data.payrollRemainingCents)}
             hint={data.payrollWorkers ? plural(data.payrollWorkers, "pracownik", "pracowników", "pracowników") : "Nic do wypłaty"}
           />

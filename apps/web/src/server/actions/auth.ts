@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
 import { companies, users } from "@/db/schema";
+import { isoInPoland } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import {
   demoLoginEnabled,
@@ -114,11 +115,25 @@ export async function logout() {
 
 const DEMO_EMAIL = "demo@ekipo.local";
 
-/** Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z DEMO_LOGIN=1. */
+/**
+ * Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z DEMO_LOGIN=1.
+ * Daty w przykładach liczą się od dnia założenia, więc raz na dobę konto powstaje od nowa.
+ */
 export async function demoLogin() {
   if (!demoLoginEnabled()) redirect("/logowanie");
   const db = await getDb();
-  let [user] = await db.select({ id: users.id }).from(users).where(eq(users.email, DEMO_EMAIL)).limit(1);
+  const [existing] = await db
+    .select({ id: users.id, companyId: users.companyId, createdAt: companies.createdAt })
+    .from(users)
+    .innerJoin(companies, eq(companies.id, users.companyId))
+    .where(eq(users.email, DEMO_EMAIL))
+    .limit(1);
+  let user = existing ? { id: existing.id } : undefined;
+  if (existing && isoInPoland(existing.createdAt) !== isoInPoland(new Date())) {
+    // Usunięcie firmy usuwa też jej konta, sesje i wszystkie dane.
+    await db.delete(companies).where(eq(companies.id, existing.companyId));
+    user = undefined;
+  }
   if (!user) {
     const companyId = newId();
     user = { id: newId() };

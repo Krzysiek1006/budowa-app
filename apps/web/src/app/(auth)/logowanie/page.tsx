@@ -23,8 +23,8 @@ export default function LoginPage() {
         <div className="rounded-xl border border-dashed border-line-strong/50 p-5">
           <p className="font-semibold">Chcesz tylko zobaczyć program?</p>
           <p className="mt-1 text-sm text-ink-muted">
-            Konto demo ma przykładowych klientów, zlecenia, pracowników z godzinami i podwykonawców. Przycisk działa tylko w wersji
-            testowej.
+            Konto demo ma przykładowych klientów, zlecenia, pracowników z godzinami i podwykonawców. Dane odświeżają się raz na dobę,
+            więc zmiany w nim nie zostają na stałe.
           </p>
           <form action={demoLogin} className="mt-4">
             <SubmitButton variant="secondary" className="w-full" pendingLabel="Otwieranie…">

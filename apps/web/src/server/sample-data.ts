@@ -22,7 +22,7 @@ import {
 import { eq } from "drizzle-orm";
 import { addDays, eachDay, isoInPoland, isWeekend, polishHoliday, type ISODate } from "@/lib/dates";
 import type { Unit } from "@/lib/labels";
-import { monthOf } from "@/lib/payroll";
+import { addMonths, earningsCents, monthOf, monthRange } from "@/lib/payroll";
 import type { Plan } from "@/lib/plans";
 import { newId, newPublicToken } from "./ids";
 
@@ -399,15 +399,19 @@ export async function addSampleData(companyId: string, plan: Plan = "firma", tod
 
   if (plan === "solo") return;
 
-  // ---------- Godziny od początku miesiąca i zaliczki ----------
+  // ---------- Godziny: cały poprzedni miesiąc i bieżący do dziś ----------
+  // Dzięki temu lista płac ma dane także na początku miesiąca, kiedy wypłaca się pensje za poprzedni.
   const month = monthOf(base);
-  const workdays = eachDay(`${month}-01`, base).filter((date) => !isWeekend(date) && !polishHoliday(date));
+  const previousMonth = addMonths(month, -1);
+  const isWorkday = (date: ISODate) => !isWeekend(date) && !polishHoliday(date);
+  const previousWorkdays = eachDay(monthRange(previousMonth).start, monthRange(previousMonth).end).filter(isWorkday);
+  const workdays = eachDay(`${month}-01`, base).filter(isWorkday);
   const inRange = (date: ISODate, start: ISODate, end: ISODate) => date >= start && date <= end;
   const crewTwo = [workerIds.oleh, workerIds.pawel, workerIds.wiktor];
   const crewOne = [workerIds.marek, workerIds.tomasz];
   const entries: (typeof timeEntries.$inferInsert)[] = [];
   for (const worker of workerRows) {
-    for (const date of workdays) {
+    for (const date of [...previousWorkdays, ...workdays]) {
       let jobId: string | null = null;
       if (crewTwo.includes(worker.id) && inRange(date, day(-2), day(2))) jobId = bathroom;
       if (crewOne.includes(worker.id) && inRange(date, day(0), day(3))) jobId = walls;
@@ -430,10 +434,36 @@ export async function addSampleData(companyId: string, plan: Plan = "firma", tod
     }
   }
   if (entries.length) await db.insert(timeEntries).values(entries);
-  const advanceDay = workdays[Math.min(9, workdays.length - 1)] ?? base;
-  await db.insert(workerPayments).values([
-    { id: newId(), companyId, workerId: workerIds.marek, kind: "zaliczka", month, amountCents: 150000, paidOn: advanceDay },
-    { id: newId(), companyId, workerId: workerIds.oleh, kind: "zaliczka", month, amountCents: 100000, paidOn: advanceDay },
-    { id: newId(), companyId, workerId: workerIds.pawel, kind: "zaliczka", month, amountCents: 80000, paidOn: advanceDay },
-  ]);
+
+  // ---------- Zaliczki i wypłaty ----------
+  // Zaliczki około 10. dnia roboczego miesiąca. Wtedy też wypłata reszty za poprzedni miesiąc;
+  // wcześniej poprzedni miesiąc czeka na wypłatę i pulpit pokazuje, ile zostało.
+  const advanceAmounts = [
+    { workerId: workerIds.marek, amountCents: 150000 },
+    { workerId: workerIds.oleh, amountCents: 100000 },
+    { workerId: workerIds.pawel, amountCents: 80000 },
+  ];
+  const advances = (forMonth: string, paidOn: ISODate) =>
+    advanceAmounts.map((advance) => ({ id: newId(), companyId, kind: "zaliczka" as const, month: forMonth, paidOn, ...advance }));
+  const paymentRows: (typeof workerPayments.$inferInsert)[] = advances(previousMonth, previousWorkdays[9]);
+  const payday = workdays[9];
+  if (payday) {
+    paymentRows.push(...advances(month, payday));
+    for (const worker of workerRows) {
+      const earned = earningsCents(entries.filter((entry) => entry.workerId === worker.id && entry.workDate.startsWith(previousMonth)));
+      const advanced = advanceAmounts.find((advance) => advance.workerId === worker.id)?.amountCents ?? 0;
+      if (earned > advanced) {
+        paymentRows.push({
+          id: newId(),
+          companyId,
+          workerId: worker.id,
+          kind: "wyplata",
+          month: previousMonth,
+          amountCents: earned - advanced,
+          paidOn: payday,
+        });
+      }
+    }
+  }
+  await db.insert(workerPayments).values(paymentRows);
 }

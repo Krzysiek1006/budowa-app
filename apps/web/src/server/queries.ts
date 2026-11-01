@@ -304,7 +304,7 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
   const month = monthOf(today);
   const firstChartMonth = addMonths(month, -5);
   const monthExpr = sql<string>`substr(${payments.paidOn}, 1, 7)`;
-  const [todayAssignments, waitingQuotes, pendingOrders, jobList, crewCount, workerCount, revenueByMonth, payroll] =
+  const [todayAssignments, waitingQuotes, pendingOrders, jobList, crewCount, workerCount, revenueByMonth, payrolls] =
     await Promise.all([
       listAssignmentsInRange(companyId, today, today),
       db.query.quotes.findMany({
@@ -325,8 +325,17 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
         .from(payments)
         .where(and(eq(payments.companyId, companyId), gte(payments.paidOn, monthRange(firstChartMonth).start)))
         .groupBy(monthExpr),
-      planFeatures(plan).workers ? getPayrollMonth(companyId, month) : Promise.resolve(null),
+      planFeatures(plan).workers
+        ? Promise.all([getPayrollMonth(companyId, addMonths(month, -1)), getPayrollMonth(companyId, month)])
+        : Promise.resolve(null),
     ]);
+
+  // Na początku miesiąca najważniejsze jest, ile zostało do wypłaty za poprzedni. Gdy wszystko wypłacone, bieżący.
+  const payroll = payrolls
+    ? payrolls[0].total.remainingCents > 0
+      ? { month: addMonths(month, -1), data: payrolls[0] }
+      : { month, data: payrolls[1] }
+    : null;
 
   const chartMonths = Array.from({ length: 6 }, (_, index) => addMonths(firstChartMonth, index));
   const revenue = chartMonths.map((m) => ({
@@ -356,8 +365,9 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
     collectableCents: collectable.reduce((sum, job) => sum + job.financials.remainingCents, 0),
     collectableJobs: collectable.length,
     revenue,
-    payrollRemainingCents: payroll ? Math.max(0, payroll.total.remainingCents) : null,
-    payrollWorkers: payroll ? payroll.rows.filter((row) => row.summary.remainingCents > 0).length : 0,
+    payrollMonth: payroll?.month ?? month,
+    payrollRemainingCents: payroll ? Math.max(0, payroll.data.total.remainingCents) : null,
+    payrollWorkers: payroll ? payroll.data.rows.filter((row) => row.summary.remainingCents > 0).length : 0,
   };
 }
 
