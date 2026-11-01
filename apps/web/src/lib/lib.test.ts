@@ -14,6 +14,7 @@ import {
 } from "./dates.ts";
 import { buildQuoteRequestText, exampleDraft, normalizeDraft } from "./ai-quote.ts";
 import { defectList, handoverScope } from "./handover.ts";
+import { jobDeletionSummary } from "./job-deletion.ts";
 import { jobFinancials } from "./job-math.ts";
 import { plural } from "./labels.ts";
 import { normalizeNip } from "./nip.ts";
@@ -442,4 +443,44 @@ test("przypomnienia: treść dla oferty, pracy dodatkowej i odbioru", () => {
   );
   assert.match(reminderMessage("Firma Kowalski", { kind: "handover", jobTitle: "Łazienka" }, "2026-11-01"), /odbioru prac „Łazienka”/);
   assert.equal(reminderSubject(quote), "Przypomnienie: oferta nr 7");
+});
+
+test("usuwanie zlecenia: lista tego, co zniknie, i godziny, które zostają", () => {
+  const full = jobDeletionSummary({
+    quoteNumber: 2,
+    quoteAccepted: true,
+    changeOrders: 2,
+    payments: 1,
+    paymentsCents: 200_000,
+    costs: 5,
+    subcontracts: 1,
+    assignments: 3,
+    handover: true,
+    workMinutes: 7_200,
+  });
+  assert.deepEqual(full.removed, [
+    "oferta nr 2 zaakceptowana przez klienta",
+    "2 prace dodatkowe",
+    `1 wpłata klienta na 2${NBSP}000,00${NBSP}zł`,
+    "5 kosztów",
+    "1 praca podwykonawcy",
+    "3 terminy",
+    "protokół odbioru",
+    "historia zlecenia i link dla klienta",
+  ]);
+  assert.equal(full.kept, `Godziny pracowników (120${NBSP}h) zostaną w wypłatach, tylko bez przypisanego zlecenia.`);
+
+  const empty = jobDeletionSummary({
+    quoteNumber: null,
+    quoteAccepted: false,
+    changeOrders: 0,
+    payments: 0,
+    paymentsCents: 0,
+    costs: 0,
+    subcontracts: 0,
+    assignments: 0,
+    handover: false,
+    workMinutes: 0,
+  });
+  assert.deepEqual(empty, { removed: ["historia zlecenia i link dla klienta"], kept: null });
 });

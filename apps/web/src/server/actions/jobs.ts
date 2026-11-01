@@ -1,17 +1,30 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { clients, jobs } from "@/db/schema";
+import {
+  assignments,
+  changeOrders,
+  clients,
+  costs,
+  handovers,
+  jobEvents,
+  jobs,
+  payments,
+  quoteLines,
+  quotes,
+  subcontracts,
+  timeEntries,
+} from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { JOB_STATUSES, jobStatusLabel, PROPERTY_TYPES } from "@/lib/labels";
 import { requireUser } from "@/server/auth";
 import { newId, newPublicToken } from "@/server/ids";
 import { logEvent, ownJobOr404 } from "@/server/job-access";
-import { optionalEmail, optionalText, parseForm, text } from "@/server/validation";
+import { checkbox, optionalEmail, optionalText, parseForm, text } from "@/server/validation";
 
 const area = z.string().transform((value, ctx) => {
   if (value.trim() === "") return null;
@@ -129,6 +142,39 @@ const clientSchema = z.object({
   address: optionalText(300),
   notes: optionalText(4000),
 });
+
+const deleteJobSchema = z.object({
+  jobId: z.string().min(1),
+  confirm: checkbox.refine((value) => value, "Zaznacz, że wiesz, że usunięcia nie da się cofnąć."),
+});
+
+/**
+ * Usuwa zlecenie z ofertą, pracami dodatkowymi, wpłatami, kosztami, terminami, protokołem i historią.
+ * Godziny pracowników zostają bez zlecenia, bo liczą się do wypłat.
+ * Wszystko jawnie, w jednej transakcji: w Turso każde zapytanie idzie osobnym połączeniem,
+ * więc PRAGMA foreign_keys z otwarcia bazy nie musi tam obowiązywać i ON DELETE może nie zadziałać.
+ */
+export async function deleteJob(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const parsed = parseForm(deleteJobSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const job = await ownJobOr404(user.company.id, parsed.data.jobId);
+  const db = await getDb();
+  await db.batch([
+    db.update(timeEntries).set({ jobId: null }).where(eq(timeEntries.jobId, job.id)),
+    db.delete(quoteLines).where(inArray(quoteLines.quoteId, db.select({ id: quotes.id }).from(quotes).where(eq(quotes.jobId, job.id)))),
+    db.delete(quotes).where(eq(quotes.jobId, job.id)),
+    db.delete(changeOrders).where(eq(changeOrders.jobId, job.id)),
+    db.delete(handovers).where(eq(handovers.jobId, job.id)),
+    db.delete(costs).where(eq(costs.jobId, job.id)),
+    db.delete(subcontracts).where(eq(subcontracts.jobId, job.id)),
+    db.delete(assignments).where(eq(assignments.jobId, job.id)),
+    db.delete(payments).where(eq(payments.jobId, job.id)),
+    db.delete(jobEvents).where(eq(jobEvents.jobId, job.id)),
+    db.delete(jobs).where(and(eq(jobs.id, job.id), eq(jobs.companyId, user.company.id))),
+  ]);
+  redirect("/panel/zlecenia?usunieto=1");
+}
 
 export async function createClientRecord(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();

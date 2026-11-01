@@ -139,7 +139,7 @@ export function SubmitButton({
 }: {
   children: ReactNode;
   pendingLabel?: string;
-  variant?: "primary" | "accent" | "secondary" | "quiet";
+  variant?: "primary" | "accent" | "secondary" | "quiet" | "danger";
   size?: "sm" | "md" | "lg";
   className?: string;
   name?: string;

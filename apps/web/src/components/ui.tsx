@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { brand } from "@/content/brand";
 
-type ButtonVariant = "primary" | "accent" | "secondary" | "quiet";
+type ButtonVariant = "primary" | "accent" | "secondary" | "quiet" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const buttonBase =
@@ -21,6 +21,8 @@ const buttonVariants: Record<ButtonVariant, string> = {
   secondary:
     "border border-line-strong/60 bg-surface text-ink hover:border-line-strong hover:bg-page active:bg-muted disabled:text-ink-muted disabled:hover:bg-surface",
   quiet: "px-2 text-ink underline-offset-4 hover:underline",
+  /** Nieodwracalne usunięcie, zawsze po potwierdzeniu. */
+  danger: "bg-danger text-white hover:bg-danger/90 active:bg-danger disabled:bg-muted disabled:text-ink-muted",
 };
 
 /** Klasy przycisku z DESIGN.md, do użycia na <a> i <button>. */

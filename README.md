@@ -51,7 +51,7 @@ Zakres pakietów jest w `apps/web/src/lib/plans.ts`. Pakiet wybiera się przy re
 ## Co umie panel
 
 - **Pulpit:** ile jest do zebrania od klientów, oferty czekające na decyzję, kto dziś jest na budowach, wpłaty z ostatnich 6 miesięcy (wykres z widokiem tabeli), nowe zapytania i zlecenia do rozliczenia, a w pakietach z pracownikami: ile zostało do wypłaty.
-- **Zlecenia:** lista ze statusami, nowe zlecenie z nowym albo istniejącym klientem, historia zmian.
+- **Zlecenia:** lista ze statusami, nowe zlecenie z nowym albo istniejącym klientem, historia zmian. Usuwanie na dole przeglądu zlecenia: najpierw lista tego, co zniknie, potem potwierdzenie. Godziny pracowników zostają w wypłatach, bez zlecenia. Usuwanie jest jawne w jednej transakcji, bez polegania na ON DELETE, bo w Turso każde zapytanie idzie osobnym połączeniem.
 - **Wyceny:** pozycje z katalogu stawek albo własne, VAT 8% lub 23% z podpowiedzią, zaliczka, termin ważności. Oferta trafia do klienta jako link.
 - **Szablony wycen:** „Zapisz jako szablon” zapamiętuje pozycje wyceny z ilościami i cenami pod nazwą, „Wstaw szablon…” dodaje je wszystkie do innej wyceny. Zapis pod istniejącą nazwą podmienia pozycje szablonu. Lista z usuwaniem jest w katalogu stawek. Nowe konto dostaje trzy przykładowe szablony z katalogu startowego (`apps/web/src/lib/starter-data.ts`).
 - **Wyceny AI:** do 6 zdjęć (zmniejszanych w przeglądarce) i opis prac. AI proponuje pozycje z ilościami i cenami, z oznaczeniem, czy cena pochodzi z katalogu, czy jest szacunkowa, plus założenia i pytania do klienta. Do wyceny trafia tylko to, co zaznaczysz.
@@ -110,7 +110,7 @@ Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. 
 3. Limity są podstawowe: 5 nieudanych logowań na adres e-mail (i 20 z jednego IP) w ciągu 15 minut oraz dobowe limity szkiców AI. Przy większym ruchu przyda się też ochrona przed masowym zakładaniem kont.
 4. Pakiety nie mają płatności ani limitów. Ceny i warunki trzeba ustalić, zanim pojawią się w programie.
 5. Program nie wysyła sam SMS-ów ani e-maili. Link do oferty wysyła się przyciskami SMS, WhatsApp albo e-mail z telefonu lub komputera.
-6. Nie ma jeszcze faktur i KSeF, eksportu listy płac ani usuwania zleceń.
+6. Nie ma jeszcze faktur i KSeF ani eksportu listy płac.
 7. Ustaw kopie zapasowe bazy.
 
 ## Przed publikacją strony

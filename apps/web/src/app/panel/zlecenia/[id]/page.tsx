@@ -6,10 +6,12 @@ import { AssigneeIcon, assigneeOf } from "@/components/panel/people";
 import { Card, Chip, EmptyState, LoadingList, Money, OfferStatusChip, PaidBar, Stat } from "@/components/panel/primitives";
 import { ShareLink } from "@/components/panel/share-link";
 import { formatDateRange, formatDateTime, workingDays, workingDaysLabel } from "@/lib/dates";
+import { jobDeletionSummary } from "@/lib/job-deletion";
 import { plural } from "@/lib/labels";
 import { requireUser } from "@/server/auth";
 import { clientPageUrl } from "@/server/origin";
 import { getJob } from "@/server/queries";
+import { DeleteJobForm } from "./delete-job-form";
 import { JobDetailsForm } from "./job-details-form";
 
 type Params = Promise<{ id: string }>;
@@ -30,6 +32,18 @@ async function Overview({ params }: { params: Params }) {
   const f = job.financials;
   const url = await clientPageUrl(job.clientToken);
   const pendingOrders = job.changeOrders.filter((order) => order.status === "sent").length;
+  const deletion = jobDeletionSummary({
+    quoteNumber: job.quote?.number ?? null,
+    quoteAccepted: job.quote?.status === "accepted",
+    changeOrders: job.changeOrders.length,
+    payments: job.payments.length,
+    paymentsCents: job.payments.reduce((sum, payment) => sum + payment.amountCents, 0),
+    costs: job.costs.length,
+    subcontracts: job.subcontracts.length,
+    assignments: job.assignments.length,
+    handover: Boolean(job.handover),
+    workMinutes: job.timeEntries.reduce((sum, entry) => sum + entry.minutes, 0),
+  });
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -70,6 +84,8 @@ async function Overview({ params }: { params: Params }) {
         <Card id="job-details" title="Dane zlecenia">
           <JobDetailsForm job={job} />
         </Card>
+
+        <DeleteJobForm jobId={job.id} removed={deletion.removed} kept={deletion.kept} />
       </div>
 
       <div className="min-w-0 space-y-6">

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { Plus } from "lucide-react";
+import { CircleCheck, Plus } from "lucide-react";
 import { EmptyState, JobStatusChip, LoadingList, Money, PageHeader, PaidBar } from "@/components/panel/primitives";
 import { buttonClasses } from "@/components/ui";
 import { formatDayShort } from "@/lib/dates";
@@ -11,7 +11,7 @@ import { listJobs } from "@/server/queries";
 
 export const metadata: Metadata = { title: "Zlecenia" };
 
-type SearchParams = Promise<{ status?: string | string[] }>;
+type SearchParams = Promise<{ status?: string | string[]; usunieto?: string | string[] }>;
 
 export default function JobsPage({ searchParams }: { searchParams: SearchParams }) {
   return (
@@ -39,26 +39,38 @@ async function JobsList({ searchParams }: { searchParams: SearchParams }) {
   const status = JOB_STATUSES.find((value) => value === requested);
   const jobs = await listJobs(user.company.id);
   const visible = status ? jobs.filter((job) => job.status === status) : jobs;
+  // Po usunięciu zlecenia akcja przekierowuje tutaj z ?usunieto=1.
+  const notice =
+    params.usunieto === "1" ? (
+      <p role="status" className="flex gap-2 rounded-md bg-success-soft p-3 text-sm">
+        <CircleCheck aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" />
+        Zlecenie usunięte.
+      </p>
+    ) : null;
   const counts = new Map<JobStatus, number>();
   for (const job of jobs) counts.set(job.status, (counts.get(job.status) ?? 0) + 1);
 
   if (!jobs.length) {
     return (
-      <EmptyState
-        title="Nie masz jeszcze zleceń."
-        action={
-          <Link href="/panel/zlecenia/nowe" className={buttonClasses("primary", "md", "no-underline")}>
-            Dodaj pierwsze zlecenie
-          </Link>
-        }
-      >
-        Zlecenie łączy klienta, wycenę, terminy ekipy i rozliczenie.
-      </EmptyState>
+      <div className="space-y-4">
+        {notice}
+        <EmptyState
+          title="Nie masz jeszcze zleceń."
+          action={
+            <Link href="/panel/zlecenia/nowe" className={buttonClasses("primary", "md", "no-underline")}>
+              Dodaj pierwsze zlecenie
+            </Link>
+          }
+        >
+          Zlecenie łączy klienta, wycenę, terminy ekipy i rozliczenie.
+        </EmptyState>
+      </div>
     );
   }
 
   return (
     <div className="space-y-4">
+      {notice}
       <nav aria-label="Filtr statusu" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         <ul className="flex min-w-max gap-2">
           <FilterChip href="/panel/zlecenia" active={!status} label="Wszystkie" count={jobs.length} />
