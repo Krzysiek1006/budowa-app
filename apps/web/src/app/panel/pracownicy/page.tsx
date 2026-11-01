@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { ChevronRight, UserRound } from "lucide-react";
+import { ChevronRight, Download, UserRound } from "lucide-react";
 import { MonthNav } from "@/components/panel/month-nav";
 import { PlanRequired } from "@/components/panel/plan-required";
 import { Avatar, Card, EmptyState, LoadingList, Money, PageHeader, SkeletonBlock, Stat } from "@/components/panel/primitives";
 import { TimeEntryForm, WorkerForm } from "@/components/panel/team-forms";
+import { buttonClasses } from "@/components/ui";
 import { formatPLN } from "@/lib/money";
 import { formatHours, formatMonth, isMonth, monthOf } from "@/lib/payroll";
 import { planFeatures } from "@/lib/plans";
@@ -71,7 +72,20 @@ async function Workers({ searchParams }: { searchParams: SearchParams }) {
             />
           </div>
 
-          <Card title={`Lista płac: ${monthName}`} flush>
+          <Card
+            title={`Lista płac: ${monthName}`}
+            actions={
+              <a
+                href={`/panel/pracownicy/eksport?miesiac=${month}`}
+                download={`lista-plac-${month}.csv`}
+                className={buttonClasses("secondary", "md", "no-underline")}
+              >
+                <Download aria-hidden="true" size={16} strokeWidth={1.75} />
+                Pobierz do Excela
+              </a>
+            }
+            flush
+          >
             {/* Komputer: tabela. */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full text-sm">

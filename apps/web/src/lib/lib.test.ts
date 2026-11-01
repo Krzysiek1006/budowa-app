@@ -17,7 +17,9 @@ import { defectList, handoverScope } from "./handover.ts";
 import { jobDeletionSummary } from "./job-deletion.ts";
 import { jobFinancials } from "./job-math.ts";
 import { plural } from "./labels.ts";
+import { excelAmount, excelHours, toCsv } from "./csv.ts";
 import { normalizeNip } from "./nip.ts";
+import { payrollCsv } from "./payroll-export.ts";
 import { addMonths, earningsCents, formatHours, formatMonth, monthRange, parseHoursToMinutes, summarizeMonth } from "./payroll.ts";
 import { planFeatures } from "./plans.ts";
 import { daysSinceContact, reminderMessage, reminderSubject, REMIND_AFTER_DAYS } from "./reminders.ts";
@@ -483,4 +485,38 @@ test("usuwanie zlecenia: lista tego, co zniknie, i godziny, które zostają", ()
     workMinutes: 0,
   });
   assert.deepEqual(empty, { removed: ["historia zlecenia i link dla klienta"], kept: null });
+});
+
+test("CSV dla polskiego Excela: średniki, przecinek dziesiętny, BOM i tekst zamiast formuł", () => {
+  const csv = toCsv([
+    ["Nazwa", "Kwota"],
+    ["Firma; „Test”", "5340,00"],
+    ['=HYPERLINK("x")', "-150,00"],
+    ["+48 600", "@abc"],
+  ]);
+  assert.equal(csv, '\uFEFFNazwa;Kwota\r\n"Firma; „Test”";5340,00\r\n"\'=HYPERLINK(""x"")";-150,00\r\n\'+48 600;\'@abc\r\n');
+  assert.equal(excelAmount(534_000), "5340,00");
+  assert.equal(excelAmount(-15_005), "-150,05");
+  assert.equal(excelAmount(7), "0,07");
+  assert.equal(excelHours(480), "8");
+  assert.equal(excelHours(450), "7,5");
+  assert.equal(excelHours(440), "7,33");
+});
+
+test("lista płac do Excela: podsumowanie, godziny dzień po dniu, zaliczki i wypłaty", () => {
+  const summary = { minutes: 450, earnedCents: 28_500, advancesCents: 30_000, payoutsCents: 0, remainingCents: -1_500 };
+  const csv = payrollCsv({
+    companyName: "Firma Kowalski",
+    month: "2026-10",
+    rows: [{ worker: { name: "Paweł Sowa", trade: "glazurnik", hourlyRateCents: 3_800, crew: { name: "Ekipa 2" } }, summary }],
+    total: summary,
+    entries: [{ workDate: "2026-10-30", minutes: 450, hourlyRateCents: 3_800, note: null, worker: { name: "Paweł Sowa" }, job: null }],
+    payments: [{ paidOn: "2026-10-14", kind: "zaliczka", amountCents: 30_000, note: "gotówka", worker: { name: "Paweł Sowa" } }],
+  });
+  const lines = csv.slice(1).split("\r\n");
+  assert.equal(lines[0], "Lista płac;październik 2026");
+  assert.equal(lines[4], "Paweł Sowa;glazurnik;Ekipa 2;38,00;7,5;285,00;300,00;0,00;-15,00");
+  assert.equal(lines[5], "Razem;;;;7,5;285,00;300,00;0,00;-15,00");
+  assert.ok(lines.includes("2026-10-30;Paweł Sowa;bez zlecenia;7,5;38,00;285,00;"));
+  assert.ok(lines.includes("2026-10-14;Paweł Sowa;zaliczka;300,00;gotówka"));
 });

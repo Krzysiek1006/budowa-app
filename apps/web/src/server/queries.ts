@@ -208,6 +208,30 @@ export async function getPayrollMonth(companyId: string, month: Month) {
   return { rows, total: rows.reduce((sum, row) => addMonthSummaries(sum, row.summary), ZERO_MONTH) };
 }
 
+/** Lista płac do pobrania: podsumowanie oraz godziny i wpłaty pracownikom dzień po dniu. */
+export async function getPayrollExport(companyId: string, month: Month) {
+  const db = await getDb();
+  const { start, end } = monthRange(month);
+  const [payroll, entries, monthPayments] = await Promise.all([
+    getPayrollMonth(companyId, month),
+    db.query.timeEntries.findMany({
+      where: and(eq(timeEntries.companyId, companyId), gte(timeEntries.workDate, start), lte(timeEntries.workDate, end)),
+      with: { worker: { columns: { name: true } }, job: { columns: { title: true } } },
+    }),
+    db.query.workerPayments.findMany({
+      where: and(eq(workerPayments.companyId, companyId), eq(workerPayments.month, month)),
+      with: { worker: { columns: { name: true } } },
+    }),
+  ]);
+  const byDateAndName = (a: { date: string; name: string }, b: { date: string; name: string }) =>
+    a.date.localeCompare(b.date) || a.name.localeCompare(b.name, "pl");
+  return {
+    ...payroll,
+    entries: entries.sort((a, b) => byDateAndName({ date: a.workDate, name: a.worker.name }, { date: b.workDate, name: b.worker.name })),
+    payments: monthPayments.sort((a, b) => byDateAndName({ date: a.paidOn, name: a.worker.name }, { date: b.paidOn, name: b.worker.name })),
+  };
+}
+
 export async function getWorker(companyId: string, workerId: string, month: Month) {
   const db = await getDb();
   const worker = await db.query.workers.findFirst({
