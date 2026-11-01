@@ -40,9 +40,15 @@ export const users = sqliteTable(
     name: text("name").notNull(),
     passwordHash: text("password_hash").notNull(),
     role: text("role", { enum: ["owner", "worker"] }).notNull().default("owner"),
+    /** Konto pracownika (rola worker): jego pozycja na liście płac. Wchodzi przez link, bez hasła. */
+    workerId: text("worker_id").references(() => workers.id, { onDelete: "cascade" }),
     createdAt: createdAt(),
   },
-  (t) => [uniqueIndex("users_email_unique").on(t.email), index("users_company_idx").on(t.companyId)],
+  (t) => [
+    uniqueIndex("users_email_unique").on(t.email),
+    index("users_company_idx").on(t.companyId),
+    uniqueIndex("users_worker_unique").on(t.workerId),
+  ],
 );
 
 export const sessions = sqliteTable(
@@ -235,9 +241,15 @@ export const workers = sqliteTable(
     /** Ekipa, w której zwykle pracuje (pakiet Firma). */
     crewId: text("crew_id").references(() => crews.id, { onDelete: "set null" }),
     active: integer("active", { mode: "boolean" }).notNull().default(true),
+    /** Token z linku, przez który pracownik wchodzi do swojego konta w telefonie. null = bez dostępu. */
+    accessToken: text("access_token"),
     createdAt: createdAt(),
   },
-  (t) => [index("workers_company_idx").on(t.companyId), index("workers_crew_idx").on(t.crewId)],
+  (t) => [
+    index("workers_company_idx").on(t.companyId),
+    index("workers_crew_idx").on(t.crewId),
+    uniqueIndex("workers_access_token_unique").on(t.accessToken),
+  ],
 );
 
 /** Przepracowane godziny. Stawka zapisana z dnia wpisu, żeby zmiana stawki nie zmieniała starych miesięcy. */

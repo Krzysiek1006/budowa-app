@@ -58,6 +58,7 @@ Zakres pakietów jest w `apps/web/src/lib/plans.ts`. Pakiet wybiera się przy re
 - **Prace dodatkowe:** wycena dopisywana po akceptacji oferty, klient potwierdza ją u siebie.
 - **Plan i kalendarz:** terminy dla właściciela, pracowników, ekip i podwykonawców (zależnie od pakietu), kilka osób naraz, ostrzeżenie, gdy ta sama osoba ma w tym czasie inne zlecenie, polskie święta. Klient widzi tylko daty.
 - **Pracownicy (Zespół, Firma):** stawka za godzinę, godziny przy zleceniach (stawka zapisana przy wpisie), zaliczki i wypłaty za miesiąc, „Wypłać resztę” jednym przyciskiem, lista płac z sumami.
+- **Aplikacja dla pracownika (Zespół, Firma):** szef tworzy na stronie pracownika osobisty link i wysyła go SMS-em albo WhatsAppem. Pracownik wchodzi bez hasła (`/pracownik`), wpisuje swoje godziny z ostatnich 31 dni, widzi terminy swoje i swojej ekipy na najbliższy tydzień oraz godziny i kwotę do wypłaty. Do panelu szefa nie ma wstępu (`requireUser` przekierowuje konta pracowników). Nowy link unieważnia stary, a wyłączenie dostępu albo oznaczenie, że pracownik nie pracuje, wylogowuje go ze wszystkich telefonów.
 - **Podwykonawcy (Firma):** dane firmy, prace przy zleceniach z umówioną kwotą netto i płatnościami.
 - **Rozliczenie:** wpłaty klienta, koszty, robocizna z godzin, podwykonawcy (liczona większa z kwot: umówiona albo zapłacona), ile zostało do zapłaty i wynik zlecenia.
 - **Katalog stawek, ekipy, klienci, dane firmy i pakiet.**
@@ -106,7 +107,7 @@ Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. 
 3. Limity są podstawowe: 5 nieudanych logowań na adres e-mail (i 20 z jednego IP) w ciągu 15 minut oraz dobowe limity szkiców AI. Przy większym ruchu przyda się też ochrona przed masowym zakładaniem kont.
 4. Pakiety nie mają płatności ani limitów. Ceny i warunki trzeba ustalić, zanim pojawią się w programie.
 5. Program nie wysyła sam SMS-ów ani e-maili. Link do oferty wysyła się przyciskami SMS, WhatsApp albo e-mail z telefonu lub komputera.
-6. Nie ma jeszcze faktur i KSeF, kont dla pracowników, eksportu listy płac ani usuwania zleceń.
+6. Nie ma jeszcze faktur i KSeF, eksportu listy płac ani usuwania zleceń.
 7. Ustaw kopie zapasowe bazy.
 
 ## Przed publikacją strony

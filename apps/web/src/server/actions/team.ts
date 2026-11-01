@@ -1,17 +1,17 @@
 "use server";
 
-import { and, eq, gte, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { crews, jobs, timeEntries, workerPayments, workers } from "@/db/schema";
+import { crews, jobs, sessions, timeEntries, users, workerPayments, workers } from "@/db/schema";
 import { formatDayShort, isoInPoland } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { formatPLN } from "@/lib/money";
 import { formatHours, formatMonth, monthOf, monthRange, summarizeMonth } from "@/lib/payroll";
 import { planFeatures } from "@/lib/plans";
-import { requireUser, type CurrentUser } from "@/server/auth";
-import { newId } from "@/server/ids";
+import { hashPassword, requireUser, type CurrentUser } from "@/server/auth";
+import { newId, newPublicToken } from "@/server/ids";
 import { touchJob } from "@/server/job-access";
 import { planBlock } from "@/server/plan-guard";
 import { hours, isoDate, money, monthField, optionalId, optionalText, parseForm, text } from "@/server/validation";
@@ -80,14 +80,77 @@ export async function updateWorker(_prev: FormState, formData: FormData): Promis
   return { ok: true, message: "Zapisano. Nowa stawka liczy się od kolejnych wpisów godzin." };
 }
 
-/** Zwolnienie albo przywrócenie. Godziny i wypłaty zostają w historii. */
+/** Zwolnienie albo przywrócenie. Godziny i wypłaty zostają w historii, a dostęp do aplikacji się wyłącza. */
 export async function setWorkerActive(formData: FormData) {
   const user = await requireUser();
+  const workerId = String(formData.get("workerId") ?? "");
+  const active = formData.get("active") === "1";
   const db = await getDb();
   await db
     .update(workers)
-    .set({ active: formData.get("active") === "1" })
-    .where(and(eq(workers.id, String(formData.get("workerId") ?? "")), eq(workers.companyId, user.company.id)));
+    .set({ active })
+    .where(and(eq(workers.id, workerId), eq(workers.companyId, user.company.id)));
+  if (!active) await disableWorkerAccess(user.company.id, workerId);
+  refresh();
+}
+
+// ---------- Dostęp pracownika do aplikacji ----------
+
+/** Konto pracownika (rola worker) do wchodzenia przez link. Hasło jest losowe i nikt go nie zna. */
+async function ensureWorkerAccount(companyId: string, worker: { id: string; name: string }) {
+  const db = await getDb();
+  const [existing] = await db.select({ id: users.id }).from(users).where(eq(users.workerId, worker.id)).limit(1);
+  if (existing) {
+    await db.update(users).set({ name: worker.name }).where(eq(users.id, existing.id));
+    return existing.id;
+  }
+  const id = newId();
+  await db.insert(users).values({
+    id,
+    companyId,
+    // Adres tylko wewnętrzny (domena .invalid nie istnieje): pracownik nie loguje się e-mailem.
+    email: `pracownik-${worker.id}@konto.invalid`,
+    name: worker.name,
+    role: "worker",
+    workerId: worker.id,
+    passwordHash: await hashPassword(newId() + newId()),
+  });
+  return id;
+}
+
+/** Wyłącza link i wylogowuje pracownika ze wszystkich telefonów. */
+async function disableWorkerAccess(companyId: string, workerId: string) {
+  const db = await getDb();
+  const [worker] = await db
+    .select({ id: workers.id })
+    .from(workers)
+    .where(and(eq(workers.id, workerId), eq(workers.companyId, companyId)))
+    .limit(1);
+  if (!worker) return;
+  await db.update(workers).set({ accessToken: null }).where(eq(workers.id, worker.id));
+  await db.delete(sessions).where(inArray(sessions.userId, db.select({ id: users.id }).from(users).where(eq(users.workerId, worker.id))));
+}
+
+/** Nowy link dla pracownika. Poprzedni przestaje działać, a telefony, na których był zalogowany, są wylogowane. */
+export async function createWorkerAccess(formData: FormData) {
+  const user = await requireUser();
+  if (planBlock(user, "workers")) return;
+  const db = await getDb();
+  const [worker] = await db
+    .select({ id: workers.id, name: workers.name, active: workers.active })
+    .from(workers)
+    .where(and(eq(workers.id, String(formData.get("workerId") ?? "")), eq(workers.companyId, user.company.id)))
+    .limit(1);
+  if (!worker?.active) return;
+  const accountId = await ensureWorkerAccount(user.company.id, worker);
+  await db.delete(sessions).where(eq(sessions.userId, accountId));
+  await db.update(workers).set({ accessToken: newPublicToken() }).where(eq(workers.id, worker.id));
+  refresh();
+}
+
+export async function revokeWorkerAccess(formData: FormData) {
+  const user = await requireUser();
+  await disableWorkerAccess(user.company.id, String(formData.get("workerId") ?? ""));
   refresh();
 }
 

@@ -2,18 +2,20 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { Phone, Trash2 } from "lucide-react";
+import { Phone, Smartphone, Trash2 } from "lucide-react";
 import { ActionButton } from "@/components/panel/action-button";
 import { MonthNav } from "@/components/panel/month-nav";
 import { PlanRequired } from "@/components/panel/plan-required";
 import { Avatar, Card, Chip, LoadingList, Money, PageHeader, Stat } from "@/components/panel/primitives";
+import { ShareLink } from "@/components/panel/share-link";
 import { PayOutForm, TimeEntryForm, WorkerForm, WorkerPaymentForm } from "@/components/panel/team-forms";
 import { formatDayShort } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import { earningsCents, formatHours, formatMonth, isMonth, monthOf } from "@/lib/payroll";
 import { planFeatures } from "@/lib/plans";
-import { deleteTimeEntry, deleteWorkerPayment, setWorkerActive } from "@/server/actions/team";
-import { getCurrentUser, requireUser } from "@/server/auth";
+import { createWorkerAccess, deleteTimeEntry, deleteWorkerPayment, revokeWorkerAccess, setWorkerActive } from "@/server/actions/team";
+import { getCurrentOwner, requireUser } from "@/server/auth";
+import { workerAccessUrl } from "@/server/origin";
 import { getWorker, listCrews, listOpenJobs } from "@/server/queries";
 import { todayInPoland } from "@/server/today";
 
@@ -22,7 +24,7 @@ type SearchParams = Promise<{ miesiac?: string | string[] }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const user = await getCurrentUser();
+  const user = await getCurrentOwner();
   if (!user) return { title: "Pracownik" };
   const today = await todayInPoland();
   const data = await getWorker(user.company.id, id, monthOf(today));
@@ -52,6 +54,7 @@ async function Worker({ params, searchParams }: { params: Params; searchParams: 
   if (!data) notFound();
   const { worker, entries, payments, summary } = data;
   const monthName = formatMonth(month);
+  const accessUrl = worker.active && worker.accessToken ? await workerAccessUrl(worker.accessToken) : null;
 
   return (
     <div className="space-y-6">
@@ -216,6 +219,52 @@ async function Worker({ params, searchParams }: { params: Params; searchParams: 
               />
             </Card>
           ) : null}
+
+          <Card
+            id="worker-access"
+            title="Aplikacja dla pracownika"
+            description="Pracownik sam wpisuje godziny w telefonie i widzi swoje terminy oraz wypłatę."
+          >
+            {!worker.active ? (
+              <p className="text-sm text-ink-muted">Pracownik nie pracuje, więc dostęp jest wyłączony.</p>
+            ) : accessUrl ? (
+              <div className="space-y-4">
+                <ShareLink
+                  url={accessUrl}
+                  phone={worker.phone}
+                  email={null}
+                  subject={`${user.company.name}: Twoje godziny`}
+                  message={`Cześć, tu ${user.company.name}. Pod tym linkiem wpisujesz swoje godziny i widzisz terminy:`}
+                  label="Link dla pracownika"
+                  previewLabel={null}
+                />
+                <p className="text-xs text-ink-muted">
+                  Link działa jak klucz: kto go ma, wpisuje godziny jako {worker.name}. Gdy telefon zginie, utwórz nowy link.
+                </p>
+                <div className="flex flex-wrap gap-2 border-t border-line pt-4">
+                  <ActionButton
+                    action={createWorkerAccess}
+                    fields={{ workerId: worker.id }}
+                    label="Utwórz nowy link"
+                    confirmText="Stary link przestanie działać, a pracownik zostanie wylogowany. Utworzyć nowy link?"
+                    variant="quiet"
+                  />
+                  <ActionButton
+                    action={revokeWorkerAccess}
+                    fields={{ workerId: worker.id }}
+                    label="Wyłącz dostęp"
+                    confirmText="Wyłączyć dostęp? Link przestanie działać, a pracownik zostanie wylogowany."
+                    variant="quiet"
+                  />
+                </div>
+              </div>
+            ) : (
+              <ActionButton action={createWorkerAccess} fields={{ workerId: worker.id }} label="Utwórz link dla pracownika" variant="primary">
+                <Smartphone aria-hidden="true" size={16} strokeWidth={1.75} />
+                Utwórz link dla pracownika
+              </ActionButton>
+            )}
+          </Card>
 
           <Card title="Dane pracownika">
             <WorkerForm

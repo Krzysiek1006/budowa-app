@@ -9,14 +9,14 @@ import { DeleteSubcontractorForm, SubcontractorForm } from "@/components/panel/s
 import { formatDayShort } from "@/lib/dates";
 import { formatPLN } from "@/lib/money";
 import { planFeatures } from "@/lib/plans";
-import { getCurrentUser, requireUser } from "@/server/auth";
+import { getCurrentOwner, requireUser } from "@/server/auth";
 import { getSubcontractor } from "@/server/queries";
 
 type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const user = await getCurrentUser();
+  const user = await getCurrentOwner();
   const subcontractor = user ? await getSubcontractor(user.company.id, id) : null;
   return { title: subcontractor?.name ?? "Podwykonawca" };
 }

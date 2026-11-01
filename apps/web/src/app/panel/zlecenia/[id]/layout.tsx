@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ActiveJobTabs } from "@/components/panel/nav";
 import { PageHeader, SkeletonBlock } from "@/components/panel/primitives";
-import { getCurrentUser, requireUser } from "@/server/auth";
+import { getCurrentOwner, requireUser } from "@/server/auth";
 import { getJob } from "@/server/queries";
 import { brand } from "@/content/brand";
 import { StatusSelect } from "./status-select";
@@ -14,7 +14,7 @@ type Params = Promise<{ id: string }>;
 /** Tytuł karty: „Malowanie mieszkania · Ekipo”, a w zakładkach „Wycena · Malowanie mieszkania · Ekipo”. */
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const user = await getCurrentUser();
+  const user = await getCurrentOwner();
   const job = user ? await getJob(user.company.id, id) : null;
   if (!job) return {};
   return { title: { default: job.title, template: `%s · ${job.title} · ${brand.name}` } };

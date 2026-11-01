@@ -5,7 +5,7 @@ import { Suspense } from "react";
 import { Mail, Phone, Plus } from "lucide-react";
 import { Avatar, Card, EmptyState, JobStatusChip, LoadingList, PageHeader } from "@/components/panel/primitives";
 import { buttonClasses } from "@/components/ui";
-import { getCurrentUser, requireUser } from "@/server/auth";
+import { getCurrentOwner, requireUser } from "@/server/auth";
 import { getClient } from "@/server/queries";
 import { ClientForm } from "../client-form";
 
@@ -13,7 +13,7 @@ type Params = Promise<{ id: string }>;
 
 export async function generateMetadata({ params }: { params: Params }): Promise<Metadata> {
   const { id } = await params;
-  const user = await getCurrentUser();
+  const user = await getCurrentOwner();
   const client = user ? await getClient(user.company.id, id) : null;
   return { title: client?.name ?? "Klient" };
 }

@@ -18,6 +18,7 @@ import { plural } from "./labels.ts";
 import { normalizeNip } from "./nip.ts";
 import { addMonths, earningsCents, formatHours, formatMonth, monthRange, parseHoursToMinutes, summarizeMonth } from "./payroll.ts";
 import { planFeatures } from "./plans.ts";
+import { assignmentsForWorker, earliestWorkDate, workDateAllowed } from "./worker-app.ts";
 import {
   amountInputValue,
   formatPLN,
@@ -338,4 +339,27 @@ test("wycena AI: przykład bez klucza dobiera pozycje z katalogu po opisie", () 
   );
   assert.ok(draft.lines.every((line) => line.fromCatalog));
   assert.match(draft.summary, /bez AI/);
+});
+
+test("aplikacja pracownika: okno dni do wpisywania i terminy pracownika", () => {
+  assert.equal(earliestWorkDate("2026-11-01"), "2026-10-01");
+  assert.equal(workDateAllowed("2026-11-01", "2026-11-01"), true);
+  assert.equal(workDateAllowed("2026-11-02", "2026-11-01"), false, "dzień z przyszłości");
+  assert.equal(workDateAllowed("2026-10-01", "2026-11-01"), true);
+  assert.equal(workDateAllowed("2026-09-30", "2026-11-01"), false, "starsze godziny wpisuje szef");
+
+  const assignments = [
+    { id: "jego", workerId: "w1", crewId: null },
+    { id: "jego-ekipy", workerId: null, crewId: "c1" },
+    { id: "innej-ekipy", workerId: null, crewId: "c2" },
+    { id: "szefa", workerId: null, crewId: null },
+  ];
+  assert.deepEqual(
+    assignmentsForWorker(assignments, "w1", "c1").map((assignment) => assignment.id),
+    ["jego", "jego-ekipy"],
+  );
+  assert.deepEqual(
+    assignmentsForWorker(assignments, "w1", null).map((assignment) => assignment.id),
+    ["jego"],
+  );
 });

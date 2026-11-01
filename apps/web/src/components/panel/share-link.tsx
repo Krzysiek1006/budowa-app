@@ -22,12 +22,18 @@ export function ShareLink({
   phone,
   email,
   subject,
+  label = "Link dla klienta",
+  previewLabel = "Zobacz jak klient",
 }: {
   url: string;
   message: string;
   phone: string | null;
   email: string | null;
   subject: string;
+  /** Opis pola z linkiem dla czytników ekranu. */
+  label?: string;
+  /** Napis przycisku podglądu; null ukrywa podgląd. */
+  previewLabel?: string | null;
 }) {
   const [copied, setCopied] = useState(false);
   const text = `${message} ${url}`;
@@ -47,7 +53,7 @@ export function ShareLink({
     <div className="space-y-3">
       <div className="flex gap-2">
         <label htmlFor="share-url" className="sr-only">
-          Link dla klienta
+          {label}
         </label>
         <input
           id="share-url"
@@ -85,10 +91,12 @@ export function ShareLink({
           <Mail aria-hidden="true" size={16} strokeWidth={1.75} />
           E-mail
         </a>
-        <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("quiet", "md", "no-underline")}>
-          <ExternalLink aria-hidden="true" size={16} strokeWidth={1.75} />
-          Zobacz jak klient
-        </a>
+        {previewLabel ? (
+          <a href={url} target="_blank" rel="noreferrer" className={buttonClasses("quiet", "md", "no-underline")}>
+            <ExternalLink aria-hidden="true" size={16} strokeWidth={1.75} />
+            {previewLabel}
+          </a>
+        ) : null}
       </div>
     </div>
   );

@@ -5,8 +5,8 @@ import { and, eq, sql } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getDb } from "@/db";
-import { companies, sessions, users } from "@/db/schema";
-import type { Plan } from "@/lib/plans";
+import { companies, sessions, users, workers } from "@/db/schema";
+import { planFeatures, type Plan } from "@/lib/plans";
 
 export const SESSION_COOKIE = "budowa_session";
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -78,6 +78,8 @@ export interface CurrentUser {
   name: string;
   email: string;
   role: "owner" | "worker";
+  /** Tylko konto pracownika: jego pozycja na liście płac. */
+  workerId: string | null;
   company: {
     id: string;
     name: string;
@@ -100,6 +102,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
       name: users.name,
       email: users.email,
       role: users.role,
+      workerId: users.workerId,
       companyId: companies.id,
       companyName: companies.name,
       nip: companies.nip,
@@ -120,6 +123,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
     name: row.name,
     email: row.email,
     role: row.role,
+    workerId: row.workerId,
     company: {
       id: row.companyId,
       name: row.companyName,
@@ -132,11 +136,38 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   };
 });
 
-/** Użytkownik albo przekierowanie do logowania. Używać w każdej stronie panelu i każdej akcji. */
+/** Właściciel firmy albo przekierowanie do logowania. Używać w każdej stronie panelu i każdej akcji. */
 export async function requireUser(): Promise<CurrentUser> {
   const user = await getCurrentUser();
   if (!user) redirect("/logowanie");
+  // Pracownik ma tylko swój ekran: do stron i akcji panelu szefa nie wchodzi.
+  if (user.role === "worker") redirect("/pracownik");
   return user;
+}
+
+/** Właściciel firmy albo null, bez przekierowania (np. w generateMetadata). */
+export async function getCurrentOwner(): Promise<CurrentUser | null> {
+  const user = await getCurrentUser();
+  return user && user.role !== "worker" ? user : null;
+}
+
+/**
+ * Pracownik zalogowany przez swój link, z pozycją na liście płac.
+ * Gdy dostęp wyłączono (pracownik nie pracuje, nowy link, mniejszy pakiet), strona z informacją.
+ */
+export async function requireWorker() {
+  const user = await getCurrentUser();
+  if (user && user.role !== "worker") redirect("/panel");
+  if (!user?.workerId) redirect("/pracownik/wyjscie");
+  const db = await getDb();
+  const worker = await db.query.workers.findFirst({
+    where: and(eq(workers.id, user.workerId), eq(workers.companyId, user.company.id)),
+    with: { crew: { columns: { id: true, name: true } } },
+  });
+  if (!worker || !worker.active || !worker.accessToken || !planFeatures(user.company.plan).workers) {
+    redirect("/pracownik/wyjscie");
+  }
+  return { user, worker };
 }
 
 /** Czy pokazywać logowanie do konta demo (lokalnie zawsze, w produkcji tylko z DEMO_LOGIN=1). */

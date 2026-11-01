@@ -27,7 +27,7 @@ import { planFeatures, type Plan } from "@/lib/plans";
  * i filtruje po nim, więc firma nigdy nie zobaczy danych innej firmy.
  */
 
-const OPEN_JOB_STATUSES = ["new", "quoted", "accepted", "in_progress", "done"] as const;
+export const OPEN_JOB_STATUSES = ["new", "quoted", "accepted", "in_progress", "done"] as const;
 
 export async function listJobs(companyId: string) {
   const db = await getDb();

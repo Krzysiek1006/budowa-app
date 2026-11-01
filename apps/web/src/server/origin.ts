@@ -13,3 +13,8 @@ export async function siteOrigin(): Promise<string> {
 export async function clientPageUrl(token: string) {
   return `${await siteOrigin()}/klient/${token}`;
 }
+
+/** Link, przez który pracownik wchodzi do swojego konta w telefonie. */
+export async function workerAccessUrl(token: string) {
+  return `${await siteOrigin()}/pracownik/wejscie/${token}`;
+}
