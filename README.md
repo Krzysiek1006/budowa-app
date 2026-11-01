@@ -71,7 +71,8 @@ Funkcja korzysta z API Anthropic (model Claude, domyślnie `claude-opus-5-5`). W
 - Bez klucza lokalnie przycisk AI pokazuje wyraźnie opisany przykład bez AI (pozycje dobrane z katalogu po słowach z opisu). Na produkcji bez klucza pokazuje tylko informację, że funkcja jest wyłączona.
 - Każdy szkic to płatne zapytanie do API, rozliczane według cennika Anthropic. Zdjęcia zwiększają koszt. Inny model ustawisz zmienną `AI_QUOTE_MODEL`.
 - Do Anthropic trafiają zdjęcia, opis, podstawowe dane zlecenia (tytuł, rodzaj lokalu, metraż, uwagi) i katalog stawek. Program nie zapisuje zdjęć. Trzeba to opisać w polityce prywatności i w umowie powierzenia danych.
-- Prawdziwe zapytania do API nie były sprawdzane w tym repozytorium (nie było klucza). Sprawdzone są: przygotowanie zapytania, obróbka odpowiedzi (testy) i cały przepływ w przeglądarce w trybie przykładu.
+- Sprawdzone na prawdziwym kluczu (1 listopada 2026): zdjęcie i opis dają szkic z cenami z katalogu tam, gdzie pasują, z założeniami i pytaniami do klienta, a zaznaczone pozycje trafiają do wyceny.
+- Antywirus, który skanuje połączenia HTTPS (np. Norton), podpisuje je własnym certyfikatem i Node domyślnie mu nie ufa. Serwer deweloperski ufa więc certyfikatom zainstalowanym w systemie, tak jak przeglądarka (`apps/web/src/instrumentation-node.ts`). Przy `npm start` na takim komputerze ustaw zmienną `NODE_USE_SYSTEM_CA=1`. Na serwerze produkcyjnym to niepotrzebne.
 
 Kod: `apps/web/src/server/ai.ts` (wywołanie API i obsługa błędów), `apps/web/src/lib/ai-quote.ts` (schemat odpowiedzi, instrukcja dla modelu, poprawianie cen z katalogu), `apps/web/src/server/actions/ai.ts` (sprawdzanie zdjęć i uprawnień).
 

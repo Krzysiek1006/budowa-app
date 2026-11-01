@@ -88,6 +88,8 @@ export async function generateQuoteDraft(input: {
       return { ok: false, message: "AI nie odpowiedziało na czas. Spróbuj jeszcze raz." };
     }
     if (error instanceof Anthropic.APIConnectionError) {
+      // Przyczyna (DNS, certyfikat, zapora) jest w `cause`; bez niej nie da się tego zdiagnozować.
+      console.error("Wycena AI: brak połączenia", error.message, error.cause);
       return { ok: false, message: "Brak połączenia z AI. Sprawdź internet serwera i spróbuj ponownie." };
     }
     if (error instanceof Anthropic.APIError) {

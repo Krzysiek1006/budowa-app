@@ -294,6 +294,28 @@ test("wycena AI: ceny i jednostki z katalogu, złe pozycje odpadają", () => {
   assert.deepEqual(draft.assumptions, ["Dwie warstwy farby."]);
 });
 
+test("wycena AI: notatka nie powtarza, skąd jest cena", () => {
+  const line = (note: string | null) => ({ name: "Pozycja", unit: "m2" as const, quantity: 1, unitPriceNet: 10, catalogItemId: null, note });
+  const draft = normalizeDraft(
+    {
+      summary: "",
+      lines: [
+        line("Cena szacunkowa. Ilość z opisu."),
+        line("Ilość z opisu, cena szacunkowa."),
+        line("Cena szacunkowa."),
+        line("Cena z katalogu podniesiona o 10% za wysokość."),
+      ],
+      assumptions: [],
+      questions: [],
+    },
+    CATALOG,
+  );
+  assert.deepEqual(
+    draft.lines.map((item) => item.note),
+    ["Ilość z opisu.", "Ilość z opisu", null, "Cena z katalogu podniesiona o 10% za wysokość."],
+  );
+});
+
 test("wycena AI: zapytanie zawiera zlecenie, opis i katalog z id", () => {
   const text = buildQuoteRequestText({
     description: "Pomalować salon 4 x 5 m, wysokość 2,6 m.",

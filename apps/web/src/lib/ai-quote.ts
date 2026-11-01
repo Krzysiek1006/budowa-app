@@ -21,7 +21,12 @@ export const quoteDraftSchema = z.object({
         quantity: z.number().describe("Ilość w podanej jednostce. Dla ryczałtu 1."),
         unitPriceNet: z.number().describe("Cena netto za jednostkę w złotych."),
         catalogItemId: z.string().nullable().describe("Id pozycji z katalogu firmy, jeśli pasuje. Inaczej null."),
-        note: z.string().nullable().describe("Krótko: skąd ilość albo cena, np. „oszacowane ze zdjęć, do zmierzenia”."),
+        note: z
+          .string()
+          .nullable()
+          .describe(
+            "Krótko: skąd ilość albo jak ją liczysz, np. „oszacowane ze zdjęć, do zmierzenia”. Bez informacji, czy cena jest z katalogu, czy szacunkowa: program pokazuje to osobno.",
+          ),
       }),
     )
     .describe("Pozycje wyceny w kolejności wykonywania prac."),
@@ -60,7 +65,7 @@ export const AI_SYSTEM_PROMPT = `Jesteś doświadczonym kosztorysantem w polskie
 
 Zasady:
 - Gdy pozycja z katalogu stawek firmy pasuje do pracy, użyj jej: podaj jej id w catalogItemId i cenę z katalogu. Nazwę możesz doprecyzować, np. o pomieszczenie.
-- Gdy w katalogu nie ma pasującej pozycji, zaproponuj własną z ceną netto typową dla polskiego rynku i napisz w note „cena szacunkowa”.
+- Gdy w katalogu nie ma pasującej pozycji, zaproponuj własną z ceną netto typową dla polskiego rynku i catalogItemId równym null. Program sam oznaczy taką cenę jako szacunkową, więc nie pisz tego w note.
 - Ilości bierz z opisu. Gdy trzeba je oszacować ze zdjęć (np. powierzchnię ścian z wymiarów pokoju), szacuj ostrożnie i napisz w note, jak liczysz i że trzeba zmierzyć.
 - Rozbijaj prace na osobne pozycje (przygotowanie, prace główne, wykończenie, sprzątanie, wywóz), ale nie dubluj tej samej pracy.
 - Nie dodawaj materiałów, jeśli z opisu wynika, że kupuje je klient. Gdy nie wiadomo, kto kupuje materiały, dopisz to do questions.
@@ -97,6 +102,19 @@ Katalog stawek firmy (ceny netto za jednostkę):
 ${catalogLines}`;
 }
 
+/**
+ * Notatka bez zdań „Cena szacunkowa.” i „Cena z katalogu.”: pokazuje to osobna etykieta przy pozycji.
+ * Zdania, które mówią coś więcej o cenie (np. „Cena z katalogu podniesiona o 10%.”), zostają.
+ */
+function cleanNote(note: string | null): string | null {
+  if (!note) return null;
+  const cleaned = note
+    .replace(/(^|[.!?;,]\s*)cena (szacunkowa|z katalogu)\s*(?:[.!?;,]|$)\s*/giu, "$1")
+    .trim()
+    .replace(/^[,;.\s]+|[,;\s]+$/g, "");
+  return cleaned.slice(0, 300) || null;
+}
+
 function cleanList(items: string[], limit = 12): string[] {
   return items
     .map((item) => item.trim())
@@ -127,7 +145,7 @@ export function normalizeDraft(raw: QuoteDraftRaw, catalog: CatalogItemLike[]): 
       quantity: quantityInputValue(quantityMilli),
       price: amountInputValue(priceCents),
       fromCatalog: Boolean(item),
-      note: line.note?.trim().slice(0, 300) || null,
+      note: cleanNote(line.note),
     });
   }
   return {
