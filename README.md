@@ -84,6 +84,7 @@ Wzór jest w `apps/web/.env.example`. Lokalnie nic nie trzeba ustawiać.
 |---|---|
 | `DATABASE_URL` | Adres bazy. Bez niej aplikacja używa pliku `.data/budowa.db`. Na produkcji baza Turso (libSQL). |
 | `DATABASE_AUTH_TOKEN` | Token do bazy Turso. |
+| `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | To samo pod nazwami, które ustawia integracja Turso w Vercelu. Używane, gdy nie ma `DATABASE_URL`. |
 | `APP_URL` | Publiczny adres aplikacji, z którego powstają linki dla klientów. |
 | `DEMO_LOGIN` | `1` pokazuje przycisk konta demo także w wersji produkcyjnej. |
 | `DB_AUTO_MIGRATE` | `0` wyłącza automatyczne migracje bazy przy pierwszym połączeniu. |

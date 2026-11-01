@@ -15,9 +15,15 @@ function appDir() {
   return existsSync("apps/web/package.json") ? "apps/web" : ".";
 }
 
-/** Lokalnie plik SQLite w apps/web/.data; w produkcji DATABASE_URL (np. Turso). */
+/**
+ * Lokalnie plik SQLite w apps/web/.data; w produkcji baza Turso: DATABASE_URL i DATABASE_AUTH_TOKEN
+ * albo zmienne TURSO_*, które ustawia integracja Turso w Vercelu.
+ */
+const remoteUrl = process.env.DATABASE_URL || process.env.TURSO_DATABASE_URL;
+const remoteToken = process.env.DATABASE_AUTH_TOKEN || process.env.TURSO_AUTH_TOKEN;
+
 function databaseUrl() {
-  if (process.env.DATABASE_URL) return process.env.DATABASE_URL;
+  if (remoteUrl) return remoteUrl;
   const dir = `${appDir()}/.data`;
   mkdirSync(dir, { recursive: true });
   return `file:${dir}/budowa.db`;
@@ -33,7 +39,7 @@ interface DbHandle {
 const globalForDb = globalThis as typeof globalThis & { __budowaDb?: DbHandle };
 
 function open(): DbHandle {
-  const client = createClient({ url: databaseUrl(), authToken: process.env.DATABASE_AUTH_TOKEN });
+  const client = createClient({ url: databaseUrl(), authToken: remoteToken });
   const db = drizzle(client, { schema });
   const ready = (async () => {
     if (client.protocol === "file") {
