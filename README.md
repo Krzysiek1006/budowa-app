@@ -95,6 +95,8 @@ Wzór jest w `apps/web/.env.example`. Lokalnie nic nie trzeba ustawiać.
 
 ## Wdrożenie
 
+Wersja pokazowa działa na Vercelu (projekt `budowa-app`, repozytorium `Krzysiek1006/budowa-app`, gałąź `main`, folder `apps/web`). Bazę Turso założyła integracja Turso w Vercelu, która ustawia zmienne `TURSO_DATABASE_URL` i `TURSO_AUTH_TOKEN`. Serwery aplikacji muszą stać w tym samym regionie co baza, inaczej każde zapytanie do bazy leci przez ocean: region ustawia `apps/web/vercel.json` (teraz `iad1`, USA, tak jak baza). Przed wpuszczeniem prawdziwych klientów warto przenieść bazę i serwery do Europy (np. `dub1`, Irlandia) ze względu na RODO.
+
 Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. Plik SQLite nie przetrwa na hostingu bez stałego dysku, dlatego na produkcji potrzebna jest baza Turso i zmienne `DATABASE_URL` oraz `DATABASE_AUTH_TOKEN`. Razem z aplikacją musi trafić na serwer folder `apps/web/drizzle` z migracjami. Wycena AI trwa dłużej niż zwykłe zapytanie (w kodzie limit to 120 sekund), więc limit czasu funkcji na hostingu powinien to wytrzymać.
 
 ## Przed udostępnieniem firmom
