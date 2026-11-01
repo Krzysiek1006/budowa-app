@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { changeOrderStatusLabel, jobStatusLabel, offerStatusLabel, type DecisionStatus, type JobStatus } from "@/lib/labels";
+import { changeOrderStatusLabel, handoverStatusLabel, jobStatusLabel, offerStatusLabel, type DecisionStatus, type JobStatus } from "@/lib/labels";
 import { formatPLN } from "@/lib/money";
 
 /** Wspólne elementy panelu. Bez hooków, działają w komponentach serwera i klienta. */
@@ -123,6 +123,10 @@ export function OfferStatusChip({ status }: { status: DecisionStatus }) {
 
 export function ChangeOrderStatusChip({ status }: { status: DecisionStatus }) {
   return <Chip tone={decisionTone[status]}>{changeOrderStatusLabel[status]}</Chip>;
+}
+
+export function HandoverStatusChip({ status }: { status: DecisionStatus }) {
+  return <Chip tone={decisionTone[status]}>{handoverStatusLabel[status]}</Chip>;
 }
 
 export function Money({ cents, className = "" }: { cents: number; className?: string }) {

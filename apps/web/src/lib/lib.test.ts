@@ -13,6 +13,7 @@ import {
   workingDays,
 } from "./dates.ts";
 import { buildQuoteRequestText, exampleDraft, normalizeDraft } from "./ai-quote.ts";
+import { defectList, handoverScope } from "./handover.ts";
 import { jobFinancials } from "./job-math.ts";
 import { plural } from "./labels.ts";
 import { normalizeNip } from "./nip.ts";
@@ -382,4 +383,35 @@ test("szablony startowe: pozycje z katalogu startowego, z ceną i ilością", ()
   }
   const painting = templates.find((template) => template.name.startsWith("Malowanie mieszkania"));
   assert.equal(plural(painting!.lines.length, "pozycja", "pozycje", "pozycji"), "5 pozycji");
+});
+
+test("protokół odbioru: usterki z osobnych linii", () => {
+  assert.deepEqual(
+    defectList("- Fuga przy wannie\n\n2. Narożnik w przedpokoju\r\n  •Listwa w salonie  \n3.5 m² gładzi do poprawki"),
+    ["Fuga przy wannie", "Narożnik w przedpokoju", "Listwa w salonie", "3.5 m² gładzi do poprawki"],
+  );
+  assert.deepEqual(defectList(null), []);
+  assert.deepEqual(defectList("  \n "), []);
+});
+
+test("protokół odbioru: zakres z oferty i prac dodatkowych potwierdzonych przed odbiorem", () => {
+  const lines = [
+    { name: "Malowanie ścian, 2 warstwy", unit: "m2" as const, quantityMilli: 148_000 },
+    { name: "Sprzątanie", unit: "ryczalt" as const, quantityMilli: 1_000 },
+    { name: "Montaż klimatyzatora", unit: "szt" as const, quantityMilli: 2_000 },
+  ];
+  const orders = [
+    { title: "Półka we wnęce", status: "accepted" as const, decidedAt: new Date("2026-11-01T10:00:00Z") },
+    { title: "Gniazdko w kuchni", status: "accepted" as const, decidedAt: new Date("2026-11-03T10:00:00Z") },
+    { title: "Drzwi", status: "sent" as const, decidedAt: null },
+    { title: "Parapet", status: "rejected" as const, decidedAt: new Date("2026-11-01T09:00:00Z") },
+  ];
+  const open = handoverScope(lines, orders, null);
+  assert.deepEqual(
+    open.lines.map((line) => line.quantity),
+    ["148 m²", "ryczałt", "2 szt."],
+  );
+  assert.deepEqual(open.extras, ["Półka we wnęce", "Gniazdko w kuchni"]);
+  // Po potwierdzeniu odbioru protokół się nie zmienia, gdy dojdą nowe prace dodatkowe.
+  assert.deepEqual(handoverScope(lines, orders, new Date("2026-11-02T10:00:00Z")).extras, ["Półka we wnęce"]);
 });

@@ -62,6 +62,12 @@ export const changeOrderStatusLabel: Record<DecisionStatus, string> = {
   accepted: "Potwierdzona",
   rejected: "Odrzucona",
 };
+export const handoverStatusLabel: Record<DecisionStatus, string> = {
+  draft: "Szkic",
+  sent: "Czeka na klienta",
+  accepted: "Odbiór potwierdzony",
+  rejected: "Klient zgłosił uwagi",
+};
 
 export type PropertyType = "flat" | "house" | "commercial" | "other";
 export const PROPERTY_TYPES: PropertyType[] = ["flat", "house", "commercial", "other"];

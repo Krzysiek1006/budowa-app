@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { CircleCheck, Mail, MapPin, Phone, TriangleAlert } from "lucide-react";
+import { CircleCheck, Mail, MapPin, Phone, Printer, TriangleAlert } from "lucide-react";
+import { HandoverFindings, HandoverScopeList } from "@/components/handover";
 import { Avatar, ChangeOrderStatusChip, Chip, Money, PaidBar, SkeletonBlock, type ChipTone } from "@/components/panel/primitives";
 import { buttonClasses } from "@/components/ui";
 import { addDays, formatDateLong, formatDateRange, formatDateTime, isoInPoland } from "@/lib/dates";
 import { unitLabel, vatLabel, type DecisionStatus, type JobStatus, type Unit } from "@/lib/labels";
+import { handoverScope } from "@/lib/handover";
 import { formatPLN, formatQuantity, lineNetCents, totalsFromNet } from "@/lib/money";
 import { brand } from "@/content/brand";
 import { getClientPortal } from "@/server/queries";
-import { AcceptQuoteForm, DecideChangeOrderForm, PrintButton, RejectQuoteForm } from "./portal-forms";
+import { AcceptQuoteForm, ConfirmHandoverForm, DecideChangeOrderForm, HandoverRemarksForm, PrintButton, RejectQuoteForm } from "./portal-forms";
 
 export const metadata: Metadata = {
   title: "Twoje zlecenie",
@@ -37,7 +39,13 @@ export default function ClientPortalPage({ params }: { params: Params }) {
 }
 
 /** Status opisany z perspektywy klienta. Szkic oferty klient widzi jako „w przygotowaniu”. */
-function clientStatus(jobStatus: JobStatus, quoteStatus: DecisionStatus | undefined): { label: string; tone: ChipTone } {
+function clientStatus(
+  jobStatus: JobStatus,
+  quoteStatus: DecisionStatus | undefined,
+  handoverStatus: DecisionStatus | undefined,
+): { label: string; tone: ChipTone } {
+  if (handoverStatus === "sent") return { label: "odbiór czeka na Twoje potwierdzenie", tone: "warning" };
+  if (handoverStatus === "accepted" && jobStatus !== "settled") return { label: "odbiór potwierdzony", tone: "success" };
   switch (jobStatus) {
     case "in_progress":
       return { label: "prace w toku", tone: "accent" };
@@ -75,11 +83,15 @@ async function Portal({ params }: { params: Params }) {
   const { token } = await params;
   const job = await getClientPortal(token);
   if (!job) notFound();
-  const { company, quote, financials: f } = job;
+  const { company, quote, handover, financials: f } = job;
   const vatRate = quote?.vatRate ?? "8";
   const validUntil = quote?.sentAt ? addDays(isoInPoland(quote.sentAt), quote.validDays) : null;
   const offerLabel = quote ? `ofertę nr ${quote.number} na kwotę ${formatPLN(f.quote.grossCents)} brutto` : "";
-  const status = clientStatus(job.status, quote?.status);
+  const status = clientStatus(job.status, quote?.status, handover?.status);
+  const scope = handover
+    ? handoverScope(quote?.lines ?? [], job.changeOrders, handover.status === "accepted" ? handover.decidedAt : null)
+    : null;
+  const defectsToFix = Boolean(handover?.defects?.trim());
 
   return (
     <>
@@ -137,6 +149,19 @@ async function Portal({ params }: { params: Params }) {
             </div>
             <a href="#akceptacja" className={buttonClasses("accent", "lg", "no-underline")}>
               Przejdź do akceptacji
+            </a>
+          </div>
+        ) : null}
+
+        {handover?.status === "sent" ? (
+          <div className="flex flex-wrap items-end justify-between gap-4 rounded-lg bg-ink p-5 text-white print:hidden">
+            <div>
+              <p className="text-sm text-white/70">Protokół odbioru prac</p>
+              <p className="heading mt-1 text-2xl">Sprawdź prace i potwierdź odbiór</p>
+              <p className="mt-1.5 text-sm text-white/70">Dzień odbioru: {formatDateLong(handover.handoverDate)}</p>
+            </div>
+            <a href="#odbior" className={buttonClasses("accent", "lg", "no-underline")}>
+              Przejdź do protokołu
             </a>
           </div>
         ) : null}
@@ -283,6 +308,81 @@ async function Portal({ params }: { params: Params }) {
                 </li>
               ))}
             </ul>
+          </Section>
+        ) : null}
+
+        {handover && scope ? (
+          <Section
+            id="odbior"
+            title="Protokół odbioru"
+            aside={
+              <a href={`/klient/${job.clientToken}/protokol`} className={buttonClasses("secondary", "md", "no-underline print:hidden")}>
+                <Printer aria-hidden="true" size={16} strokeWidth={1.75} />
+                Protokół do druku
+              </a>
+            }
+          >
+            <p className="text-sm">
+              Dzień odbioru: <strong>{formatDateLong(handover.handoverDate)}</strong>
+            </p>
+            <div className="mt-4">
+              <h3 className="mb-2 text-sm font-semibold">Zakres prac</h3>
+              <HandoverScopeList scope={scope} />
+            </div>
+            <div className="mt-5">
+              <HandoverFindings defects={handover.defects} fixBy={handover.fixBy} notes={handover.notes} />
+            </div>
+
+            {handover.status === "sent" ? (
+              <div className="mt-6 space-y-6 border-t border-line pt-6 print:hidden">
+                <div>
+                  <h3 className="heading text-lg">Potwierdzenie odbioru</h3>
+                  <p className="text-sm text-ink-muted">Sprawdź prace na miejscu. Jeśli wszystko się zgadza, potwierdź odbiór.</p>
+                </div>
+                <ConfirmHandoverForm
+                  token={job.clientToken}
+                  version={handover.updatedAt.getTime()}
+                  confirmLabel={
+                    defectsToFix
+                      ? `Potwierdzam odbiór prac opisanych w protokole. Usterki z listy wykonawca usunie${
+                          handover.fixBy ? ` do ${formatDateLong(handover.fixBy)}` : ""
+                        }.`
+                      : "Potwierdzam odbiór prac opisanych w protokole, bez zastrzeżeń."
+                  }
+                />
+                <details className="rounded-md border border-line p-4">
+                  <summary className="cursor-pointer font-semibold">Masz zastrzeżenia?</summary>
+                  <p className="mt-2 text-sm text-ink-muted">
+                    Opisz, co trzeba poprawić. Wykonawca zobaczy to u siebie i przygotuje poprawiony protokół.
+                  </p>
+                  <div className="mt-3">
+                    <HandoverRemarksForm token={job.clientToken} />
+                  </div>
+                </details>
+              </div>
+            ) : null}
+
+            {handover.status === "accepted" && handover.decidedAt ? (
+              <p className="mt-6 flex gap-2 rounded-md border border-success/30 bg-success-soft p-3 text-sm">
+                <CircleCheck aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-success" />
+                <span>
+                  Odbiór potwierdzony {formatDateTime(handover.decidedAt)} przez: <strong>{handover.decidedName}</strong>.
+                </span>
+              </p>
+            ) : null}
+
+            {handover.status === "rejected" ? (
+              <div className="mt-6 rounded-md border border-warning/40 bg-warning-soft p-3 text-sm">
+                <p className="flex gap-2">
+                  <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-warning" />
+                  <span>
+                    Uwagi zgłoszone{handover.decidedAt ? ` ${formatDateTime(handover.decidedAt)}` : ""}. Wykonawca przygotuje
+                    poprawiony protokół.
+                  </span>
+                </p>
+                {handover.clientComment ? <p className="mt-2 pl-6 whitespace-pre-line">{handover.clientComment}</p> : null}
+              </div>
+            ) : null}
           </Section>
         ) : null}
 

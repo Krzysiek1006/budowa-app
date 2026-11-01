@@ -7,6 +7,7 @@ import {
   companies,
   costs,
   crews,
+  handovers,
   jobEvents,
   jobs,
   payments,
@@ -358,6 +359,33 @@ export async function addSampleData(companyId: string, plan: Plan = "firma", tod
     zespol: [{ workerId: workerIds.kamil }],
   });
   await db.insert(payments).values({ id: newId(), companyId, jobId: aircon, kind: "zaliczka", method: "przelew", amountCents: 150000, paidOn: day(-10) });
+  // Odbiór potwierdzony przez klienta online w dniu montażu.
+  const handedOver = ago(3);
+  const handoverSent = new Date(handedOver.getTime() - 2 * 3_600_000);
+  await db.insert(handovers).values({
+    id: newId(),
+    companyId,
+    jobId: aircon,
+    handoverDate: day(-3),
+    notes: "Klimatyzatory uruchomione i sprawdzone. Pierwszy przegląd za 12 miesięcy.",
+    status: "accepted",
+    sentAt: handoverSent,
+    decidedAt: handedOver,
+    decidedName: "Ewa Kamińska",
+    decidedIp: "przykład",
+    updatedAt: handoverSent,
+  });
+  await db.insert(jobEvents).values([
+    {
+      id: newId(),
+      companyId,
+      jobId: aircon,
+      message: "Protokół odbioru udostępniony klientowi do potwierdzenia.",
+      visibleToClient: true,
+      createdAt: handoverSent,
+    },
+    { id: newId(), companyId, jobId: aircon, message: "Odbiór prac potwierdzony przez: Ewa Kamińska.", visibleToClient: true, createdAt: handedOver },
+  ]);
   await db.insert(costs).values({ id: newId(), companyId, jobId: aircon, name: "Rury, izolacja, wsporniki", category: "materialy", amountCents: 41000, incurredOn: day(-4) });
   if (plan === "firma") {
     const subcontractId = newId();

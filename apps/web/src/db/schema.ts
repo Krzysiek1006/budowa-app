@@ -239,6 +239,41 @@ export const changeOrders = sqliteTable(
   (t) => [index("change_orders_job_idx").on(t.jobId), index("change_orders_company_idx").on(t.companyId)],
 );
 
+/** Protokół odbioru prac, jeden na zlecenie. Klient potwierdza go na swojej stronie albo zgłasza uwagi. */
+export const handovers = sqliteTable(
+  "handovers",
+  {
+    id: text("id").primaryKey(),
+    companyId: text("company_id")
+      .notNull()
+      .references(() => companies.id, { onDelete: "cascade" }),
+    jobId: text("job_id")
+      .notNull()
+      .references(() => jobs.id, { onDelete: "cascade" }),
+    handoverDate: text("handover_date").notNull(),
+    /** Usterki do poprawki, każda w osobnej linii. */
+    defects: text("defects"),
+    /** Termin usunięcia usterek. */
+    fixBy: text("fix_by"),
+    /** Uwagi wykonawcy dla klienta: gwarancja, materiały, pielęgnacja. */
+    notes: text("notes"),
+    status: text("status", { enum: DECISION }).notNull().default("draft"),
+    sentAt: integer("sent_at", { mode: "timestamp_ms" }),
+    decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
+    decidedName: text("decided_name"),
+    decidedIp: text("decided_ip"),
+    decidedUserAgent: text("decided_user_agent"),
+    /** Uwagi klienta, gdy nie potwierdził odbioru. */
+    clientComment: text("client_comment"),
+    createdAt: createdAt(),
+    /** Wersja treści: klient potwierdza dokładnie tę, którą widział. */
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" })
+      .notNull()
+      .$defaultFn(() => new Date()),
+  },
+  (t) => [uniqueIndex("handovers_job_unique").on(t.jobId), index("handovers_company_idx").on(t.companyId)],
+);
+
 export const crews = sqliteTable(
   "crews",
   {
@@ -489,6 +524,7 @@ export const jobsRelations = relations(jobs, ({ one, many }) => ({
   company: one(companies, { fields: [jobs.companyId], references: [companies.id] }),
   client: one(clients, { fields: [jobs.clientId], references: [clients.id] }),
   quote: one(quotes, { fields: [jobs.id], references: [quotes.jobId] }),
+  handover: one(handovers, { fields: [jobs.id], references: [handovers.jobId] }),
   changeOrders: many(changeOrders),
   assignments: many(assignments),
   costs: many(costs),
@@ -517,6 +553,10 @@ export const quoteTemplateLinesRelations = relations(quoteTemplateLines, ({ one 
 
 export const changeOrdersRelations = relations(changeOrders, ({ one }) => ({
   job: one(jobs, { fields: [changeOrders.jobId], references: [jobs.id] }),
+}));
+
+export const handoversRelations = relations(handovers, ({ one }) => ({
+  job: one(jobs, { fields: [handovers.jobId], references: [jobs.id] }),
 }));
 
 export const crewsRelations = relations(crews, ({ many }) => ({

@@ -56,7 +56,7 @@ async function Overview({ params }: { params: Params }) {
         <Card
           id="client-page"
           title="Strona dla klienta"
-          description="Klient widzi tu ofertę, prace dodatkowe do potwierdzenia, terminy i wpłaty. Link działa bez logowania."
+          description="Klient widzi tu ofertę, prace dodatkowe i protokół odbioru do potwierdzenia, terminy i wpłaty. Link działa bez logowania."
         >
           <ShareLink
             url={url}

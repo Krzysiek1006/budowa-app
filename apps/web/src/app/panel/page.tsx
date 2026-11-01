@@ -81,7 +81,7 @@ async function Dashboard() {
   const today = await todayInPoland();
   const data = await getDashboard(user.company.id, user.company.plan, today);
   const features = planFeatures(user.company.plan);
-  const waitingCount = data.waitingQuotes.length + data.pendingOrders.length;
+  const waitingCount = data.waitingQuotes.length + data.pendingOrders.length + data.openHandovers.length;
   const firstSteps = [
     {
       href: "/panel/ustawienia",
@@ -221,6 +221,16 @@ async function Dashboard() {
                   title={`Praca dodatkowa: ${order.title}`}
                   meta={`${order.job.client.name}, ${order.job.title}`}
                   aside={<span className="font-semibold tabular-nums">{formatPLN(order.amountCents)}</span>}
+                />
+              ))}
+              {data.openHandovers.map((handover) => (
+                <ItemLink
+                  key={handover.id}
+                  href={`/panel/zlecenia/${handover.job.id}/odbior`}
+                  title={`Odbiór: ${handover.job.title}`}
+                  meta={`${handover.job.client.name}, ${
+                    handover.status === "rejected" ? "klient zgłosił uwagi, popraw protokół" : "protokół czeka na potwierdzenie"
+                  }`}
                 />
               ))}
             </ul>

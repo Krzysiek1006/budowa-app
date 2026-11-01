@@ -2,10 +2,10 @@
 
 import { useActionState } from "react";
 import { Printer } from "lucide-react";
-import { CheckboxField, FormAlert, SubmitButton, TextField, valueOf } from "@/components/panel/forms";
+import { CheckboxField, FormAlert, SubmitButton, TextAreaField, TextField, valueOf } from "@/components/panel/forms";
 import { buttonClasses } from "@/components/ui";
 import { initialFormState } from "@/lib/form-state";
-import { acceptQuote, decideChangeOrder, rejectQuote } from "@/server/actions/portal";
+import { acceptQuote, confirmHandover, decideChangeOrder, rejectHandover, rejectQuote } from "@/server/actions/portal";
 
 export function AcceptQuoteForm({ token, offerLabel }: { token: string; offerLabel: string }) {
   const [state, action] = useActionState(acceptQuote, initialFormState);
@@ -86,6 +86,69 @@ export function DecideChangeOrderForm({ token, changeOrderId, title }: { token: 
           Nie zgadzam się<span className="sr-only">: {title}</span>
         </SubmitButton>
       </div>
+    </form>
+  );
+}
+
+export function ConfirmHandoverForm({ token, version, confirmLabel }: { token: string; version: number; confirmLabel: string }) {
+  const [state, action] = useActionState(confirmHandover, initialFormState);
+  const errors = state.errors ?? {};
+  return (
+    <form action={action} noValidate className="space-y-4">
+      <input type="hidden" name="token" value={token} />
+      <input type="hidden" name="version" value={version} />
+      <TextField
+        id="handover-name"
+        name="name"
+        label="Imię i nazwisko"
+        autoComplete="name"
+        defaultValue={valueOf(state, "name")}
+        error={errors.name}
+      />
+      <CheckboxField
+        id="handover-ok"
+        name="confirm"
+        label={confirmLabel}
+        defaultChecked={valueOf(state, "confirm") === "on"}
+        error={errors.confirm}
+      />
+      <FormAlert state={state.ok ? state : { ok: false, message: state.errors ? undefined : state.message }} />
+      <SubmitButton size="lg" className="w-full sm:w-auto" pendingLabel="Zapisywanie…">
+        Potwierdzam odbiór
+      </SubmitButton>
+      <p className="text-xs text-ink-muted">
+        Zapisujemy imię i nazwisko, datę i godzinę potwierdzenia. Protokół możesz potem wydrukować albo zapisać jako PDF.
+      </p>
+    </form>
+  );
+}
+
+export function HandoverRemarksForm({ token }: { token: string }) {
+  const [state, action] = useActionState(rejectHandover, initialFormState);
+  const errors = state.errors ?? {};
+  return (
+    <form action={action} noValidate className="space-y-3">
+      <input type="hidden" name="token" value={token} />
+      <TextAreaField
+        id="handover-comment"
+        name="comment"
+        label="Co trzeba poprawić"
+        rows={3}
+        defaultValue={valueOf(state, "comment")}
+        error={errors.comment}
+      />
+      <TextField
+        id="handover-remarks-name"
+        name="name"
+        label="Imię i nazwisko"
+        autoComplete="name"
+        defaultValue={valueOf(state, "name")}
+        error={errors.name}
+      />
+      <FormAlert state={state.errors ? {} : state} />
+      <SubmitButton variant="secondary" pendingLabel="Zapisywanie…">
+        Zgłaszam uwagi
+      </SubmitButton>
     </form>
   );
 }

@@ -7,6 +7,7 @@ import {
   changeOrders,
   clients,
   crews,
+  handovers,
   jobEvents,
   jobs,
   payments,
@@ -76,6 +77,7 @@ export const getJob = cache(async (companyId: string, jobId: string) => {
     with: {
       client: true,
       quote: { with: { lines: { orderBy: (line, { asc }) => asc(line.position) } } },
+      handover: true,
       changeOrders: { orderBy: (order, { asc }) => asc(order.createdAt) },
       assignments: {
         with: {
@@ -316,7 +318,7 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
   const month = monthOf(today);
   const firstChartMonth = addMonths(month, -5);
   const monthExpr = sql<string>`substr(${payments.paidOn}, 1, 7)`;
-  const [todayAssignments, waitingQuotes, pendingOrders, jobList, crewCount, workerCount, revenueByMonth, payrolls] =
+  const [todayAssignments, waitingQuotes, pendingOrders, openHandovers, jobList, crewCount, workerCount, revenueByMonth, payrolls] =
     await Promise.all([
       listAssignmentsInRange(companyId, today, today),
       db.query.quotes.findMany({
@@ -327,6 +329,12 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
       db.query.changeOrders.findMany({
         where: and(eq(changeOrders.companyId, companyId), eq(changeOrders.status, "sent")),
         orderBy: asc(changeOrders.sentAt),
+        with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
+      }),
+      // Protokoły u klienta i te, do których klient zgłosił uwagi.
+      db.query.handovers.findMany({
+        where: and(eq(handovers.companyId, companyId), inArray(handovers.status, ["sent", "rejected"])),
+        orderBy: asc(handovers.updatedAt),
         with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
       }),
       listJobs(companyId),
@@ -365,6 +373,7 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
     todayAssignments,
     waitingQuotes,
     pendingOrders,
+    openHandovers,
     waitingQuotesCents: jobList
       .filter((job) => job.quote?.status === "sent")
       .reduce((sum, job) => sum + job.financials.quote.grossCents, 0),
@@ -396,6 +405,7 @@ export async function getClientPortal(token: string) {
       company: { columns: { name: true, nip: true, address: true, phone: true, email: true } },
       client: { columns: { name: true } },
       quote: { with: { lines: { orderBy: (line, { asc }) => asc(line.position) } } },
+      handover: true,
       changeOrders: {
         where: inArray(changeOrders.status, ["sent", "accepted", "rejected"]),
         orderBy: (order, { asc }) => asc(order.createdAt),
@@ -411,9 +421,12 @@ export async function getClientPortal(token: string) {
   });
   if (!job) return null;
   const quote = job.quote && job.quote.status !== "draft" ? job.quote : null;
+  // Szkic protokołu klient zobaczy dopiero po udostępnieniu.
+  const handover = job.handover && job.handover.status !== "draft" ? job.handover : null;
   return {
     ...job,
     quote,
+    handover,
     financials: jobFinancials({ quote, changeOrders: job.changeOrders, payments: job.payments, costs: [] }),
   };
 }

@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { changeOrders, jobs, quotes } from "@/db/schema";
+import { changeOrders, handovers, jobs, quotes } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { formatPLN } from "@/lib/money";
 import { logEvent } from "@/server/job-access";
@@ -131,4 +131,69 @@ export async function decideChangeOrder(_prev: FormState, formData: FormData): P
   );
   refresh();
   return { ok: true, message: decision === "accept" ? "Potwierdzono pracę dodatkową." : "Odrzucono pracę dodatkową." };
+}
+
+// ---------- Protokół odbioru ----------
+
+const confirmHandoverSchema = z.object({
+  token: z.string(),
+  /** Wersja protokołu, którą klient widział. Po zmianie u wykonawcy trzeba go przeczytać jeszcze raz. */
+  version: z.string().regex(/^\d{1,15}$/).transform(Number),
+  name: text("Wpisz imię i nazwisko.", 120),
+  confirm: checkbox.refine((value) => value, "Zaznacz, że potwierdzasz odbiór."),
+});
+
+export async function confirmHandover(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(confirmHandoverSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { token, version, name } = parsed.data;
+  const job = await jobByToken(token);
+  if (!job) return { ok: false, message: "Ten link jest nieaktualny. Poproś wykonawcę o nowy." };
+  const db = await getDb();
+  const { ip, userAgent } = await requestInfo();
+  const [handover] = await db
+    .update(handovers)
+    .set({ status: "accepted", decidedAt: new Date(), decidedName: name, decidedIp: ip, decidedUserAgent: userAgent, clientComment: null })
+    .where(and(eq(handovers.jobId, job.id), eq(handovers.status, "sent"), eq(handovers.updatedAt, new Date(version))))
+    .returning({ defects: handovers.defects });
+  if (!handover) {
+    // Strona od razu pokaże aktualną wersję; zaznaczenie trzeba dać jeszcze raz, po przeczytaniu.
+    refresh();
+    return {
+      ok: false,
+      message: "Wykonawca zmienił protokół albo odbiór jest już potwierdzony. Sprawdź protokół jeszcze raz.",
+      values: { name },
+    };
+  }
+  if (["new", "quoted", "accepted", "in_progress"].includes(job.status)) {
+    await db.update(jobs).set({ status: "done" }).where(eq(jobs.id, job.id));
+  }
+  await logEvent(job.companyId, job.id, `Odbiór prac potwierdzony przez: ${name}${handover.defects ? ", z usterkami do poprawki" : ""}.`, true);
+  refresh();
+  return { ok: true, message: "Dziękujemy. Odbiór prac jest potwierdzony." };
+}
+
+const handoverRemarksSchema = z.object({
+  token: z.string(),
+  comment: text("Napisz, co trzeba poprawić.", 2000),
+  name: text("Wpisz imię i nazwisko.", 120),
+});
+
+export async function rejectHandover(_prev: FormState, formData: FormData): Promise<FormState> {
+  const parsed = parseForm(handoverRemarksSchema, formData);
+  if (!parsed.success) return parsed.state;
+  const { token, comment, name } = parsed.data;
+  const job = await jobByToken(token);
+  if (!job) return { ok: false, message: "Ten link jest nieaktualny." };
+  const db = await getDb();
+  const { ip, userAgent } = await requestInfo();
+  const updated = await db
+    .update(handovers)
+    .set({ status: "rejected", decidedAt: new Date(), decidedName: name, decidedIp: ip, decidedUserAgent: userAgent, clientComment: comment })
+    .where(and(eq(handovers.jobId, job.id), eq(handovers.status, "sent")))
+    .returning({ id: handovers.id });
+  if (!updated.length) return { ok: false, message: "Ten protokół jest już rozpatrzony. Odśwież stronę." };
+  await logEvent(job.companyId, job.id, `Uwagi do odbioru prac od: ${name}.`, true);
+  refresh();
+  return { ok: true, message: "Przekazaliśmy uwagi wykonawcy. Poprawiony protokół zobaczysz na tej stronie." };
 }

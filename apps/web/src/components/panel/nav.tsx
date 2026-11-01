@@ -160,6 +160,7 @@ const jobTabs = [
   { segment: "wycena", label: "Wycena" },
   { segment: "prace-dodatkowe", label: "Prace dodatkowe" },
   { segment: "plan", label: "Plan" },
+  { segment: "odbior", label: "Odbiór" },
   { segment: "rozliczenie", label: "Rozliczenie" },
 ];
 
