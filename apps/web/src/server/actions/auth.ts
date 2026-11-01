@@ -8,6 +8,7 @@ import { companies, quoteTemplates, users } from "@/db/schema";
 import { isoInPoland } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import {
+  DEMO_EMAIL,
   demoLoginEnabled,
   endSession,
   hashPassword,
@@ -48,6 +49,8 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
     errors: { email: "Konto z tym adresem już istnieje. Zaloguj się." },
     values: { companyName, name, email: address, plan, sampleData: sampleData ? "on" : "" },
   };
+  // Adres konta demo jest zarezerwowany: inaczej przycisk demo logowałby do cudzego konta.
+  if (address === DEMO_EMAIL) return accountExists;
   const db = await getDb();
   const existing = await db.select({ id: users.id }).from(users).where(eq(users.email, address)).limit(1);
   if (existing.length) return accountExists;
@@ -112,8 +115,6 @@ export async function logout() {
   await endSession();
   redirect("/logowanie");
 }
-
-const DEMO_EMAIL = "demo@ekipo.local";
 
 /**
  * Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z DEMO_LOGIN=1.

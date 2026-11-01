@@ -171,6 +171,9 @@ export async function requireWorker() {
 }
 
 /** Czy pokazywać logowanie do konta demo (lokalnie zawsze, w produkcji tylko z DEMO_LOGIN=1). */
+/** Konto demo jest wspólne dla wszystkich odwiedzających i odświeża się codziennie. Adresu nie da się zarejestrować. */
+export const DEMO_EMAIL = "demo@ekipo.local";
+
 export function demoLoginEnabled() {
   return process.env.NODE_ENV !== "production" || process.env.DEMO_LOGIN === "1";
 }

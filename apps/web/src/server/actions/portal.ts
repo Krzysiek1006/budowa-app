@@ -5,9 +5,10 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { changeOrders, handovers, jobs, quotes } from "@/db/schema";
+import { changeOrders, companies, handovers, jobs, quotes } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { formatPLN } from "@/lib/money";
+import { DEMO_EMAIL } from "@/server/auth";
 import { logEvent } from "@/server/job-access";
 import { checkbox, parseForm, text } from "@/server/validation";
 
@@ -16,7 +17,12 @@ import { checkbox, parseForm, text } from "@/server/validation";
  * więc każda akcja sprawdza token i stan oferty od nowa.
  */
 
-async function requestInfo() {
+/**
+ * Adres IP i przeglądarka osoby, która decyduje. W publicznym demo ich nie zapisujemy:
+ * panel demo ogląda każdy, więc prawdziwy adres byłby widoczny dla obcych.
+ */
+async function requestInfo(demo: boolean) {
+  if (demo) return { ip: "ukryty w demo", userAgent: null };
   const h = await headers();
   const forwarded = h.get("x-forwarded-for")?.split(",")[0]?.trim();
   return {
@@ -29,11 +35,12 @@ async function jobByToken(token: string) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
   const db = await getDb();
   const [job] = await db
-    .select({ id: jobs.id, companyId: jobs.companyId, status: jobs.status })
+    .select({ id: jobs.id, companyId: jobs.companyId, status: jobs.status, companyEmail: companies.email })
     .from(jobs)
+    .innerJoin(companies, eq(companies.id, jobs.companyId))
     .where(and(eq(jobs.clientToken, token), ne(jobs.status, "cancelled")))
     .limit(1);
-  return job ?? null;
+  return job ? { ...job, demo: job.companyEmail === DEMO_EMAIL } : null;
 }
 
 const acceptSchema = z.object({
@@ -51,7 +58,7 @@ export async function acceptQuote(_prev: FormState, formData: FormData): Promise
   if (!job) return { ok: false, message: "Ten link jest nieaktualny. Poproś wykonawcę o nowy." };
 
   const db = await getDb();
-  const { ip, userAgent } = await requestInfo();
+  const { ip, userAgent } = await requestInfo(job.demo);
   const updated = await db
     .update(quotes)
     .set({
@@ -90,7 +97,7 @@ export async function rejectQuote(_prev: FormState, formData: FormData): Promise
   const job = await jobByToken(parsed.data.token);
   if (!job) return { ok: false, message: "Ten link jest nieaktualny." };
   const db = await getDb();
-  const { ip, userAgent } = await requestInfo();
+  const { ip, userAgent } = await requestInfo(job.demo);
   const updated = await db
     .update(quotes)
     .set({ status: "rejected", decidedAt: new Date(), decidedName: parsed.data.name, decidedIp: ip, decidedUserAgent: userAgent })
@@ -116,7 +123,7 @@ export async function decideChangeOrder(_prev: FormState, formData: FormData): P
   const job = await jobByToken(token);
   if (!job) return { ok: false, message: "Ten link jest nieaktualny." };
   const db = await getDb();
-  const { ip } = await requestInfo();
+  const { ip } = await requestInfo(job.demo);
   const [order] = await db
     .update(changeOrders)
     .set({ status: decision === "accept" ? "accepted" : "rejected", decidedAt: new Date(), decidedName: name, decidedIp: ip })
@@ -150,7 +157,7 @@ export async function confirmHandover(_prev: FormState, formData: FormData): Pro
   const job = await jobByToken(token);
   if (!job) return { ok: false, message: "Ten link jest nieaktualny. Poproś wykonawcę o nowy." };
   const db = await getDb();
-  const { ip, userAgent } = await requestInfo();
+  const { ip, userAgent } = await requestInfo(job.demo);
   const [handover] = await db
     .update(handovers)
     .set({ status: "accepted", decidedAt: new Date(), decidedName: name, decidedIp: ip, decidedUserAgent: userAgent, clientComment: null })
@@ -186,7 +193,7 @@ export async function rejectHandover(_prev: FormState, formData: FormData): Prom
   const job = await jobByToken(token);
   if (!job) return { ok: false, message: "Ten link jest nieaktualny." };
   const db = await getDb();
-  const { ip, userAgent } = await requestInfo();
+  const { ip, userAgent } = await requestInfo(job.demo);
   const updated = await db
     .update(handovers)
     .set({ status: "rejected", decidedAt: new Date(), decidedName: name, decidedIp: ip, decidedUserAgent: userAgent, clientComment: comment })
