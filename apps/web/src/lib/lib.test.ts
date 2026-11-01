@@ -19,6 +19,7 @@ import { plural } from "./labels.ts";
 import { normalizeNip } from "./nip.ts";
 import { addMonths, earningsCents, formatHours, formatMonth, monthRange, parseHoursToMinutes, summarizeMonth } from "./payroll.ts";
 import { planFeatures } from "./plans.ts";
+import { daysSinceContact, reminderMessage, reminderSubject, REMIND_AFTER_DAYS } from "./reminders.ts";
 import { STARTER_PRICE_LIST, starterTemplates } from "./starter-data.ts";
 import { assignmentsForWorker, earliestWorkDate, workDateAllowed } from "./worker-app.ts";
 import {
@@ -414,4 +415,31 @@ test("protokół odbioru: zakres z oferty i prac dodatkowych potwierdzonych prze
   assert.deepEqual(open.extras, ["Półka we wnęce", "Gniazdko w kuchni"]);
   // Po potwierdzeniu odbioru protokół się nie zmienia, gdy dojdą nowe prace dodatkowe.
   assert.deepEqual(handoverScope(lines, orders, new Date("2026-11-02T10:00:00Z")).extras, ["Półka we wnęce"]);
+});
+
+test("przypomnienia: dni od ostatniego kontaktu z klientem", () => {
+  const sent = new Date("2026-10-26T09:00:00Z");
+  assert.equal(daysSinceContact(sent, null, "2026-10-28"), 2);
+  assert.equal(daysSinceContact(sent, null, "2026-10-29"), REMIND_AFTER_DAYS);
+  // Przypomnienie liczy się jak nowy kontakt: kolejne dopiero po 3 dniach.
+  assert.equal(daysSinceContact(sent, new Date("2026-10-30T18:00:00Z"), "2026-11-01"), 2);
+  // Liczy się data w Polsce: 31.10 o 23:30 UTC to w Polsce już 1 listopada, 0:30.
+  assert.equal(daysSinceContact(new Date("2026-10-31T23:30:00Z"), null, "2026-11-01"), 0);
+  assert.equal(daysSinceContact(null, null, "2026-11-01"), null);
+});
+
+test("przypomnienia: treść dla oferty, pracy dodatkowej i odbioru", () => {
+  const quote = { kind: "quote" as const, number: 7, jobTitle: "Malowanie mieszkania", validUntil: "2026-11-09" };
+  assert.equal(
+    reminderMessage("Firma Kowalski", quote, "2026-11-01"),
+    "Dzień dobry, tu Firma Kowalski. Przypominam o ofercie nr 7 na „Malowanie mieszkania”. Jest ważna do 9 listopada 2026. Można ją przejrzeć i zaakceptować tutaj:",
+  );
+  // Po terminie ważności bez zdania o terminie.
+  assert.doesNotMatch(reminderMessage("Firma Kowalski", quote, "2026-11-10"), /ważna/);
+  assert.match(
+    reminderMessage("Firma Kowalski", { kind: "changeOrder", title: "Półka we wnęce", jobTitle: "Łazienka" }, "2026-11-01"),
+    /pracy dodatkowej „Półka we wnęce” przy zleceniu „Łazienka”\. Prosimy o potwierdzenie tutaj:$/,
+  );
+  assert.match(reminderMessage("Firma Kowalski", { kind: "handover", jobTitle: "Łazienka" }, "2026-11-01"), /odbioru prac „Łazienka”/);
+  assert.equal(reminderSubject(quote), "Przypomnienie: oferta nr 7");
 });

@@ -43,6 +43,13 @@
       "when": 1793570483387,
       "tag": "0005_protokol_odbioru",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1793573094593,
+      "tag": "0006_przypomnienia",
+      "breakpoints": true
     }
   ]
 }

@@ -35,7 +35,7 @@ Pozostałe polecenia:
 | `npm run build` | Wersja produkcyjna. |
 | `npm start` | Uruchamia wersję produkcyjną po `build`. |
 | `npm run lint` | Sprawdza kod. |
-| `npm test` | Testy obliczeń: kwoty, VAT, daty i święta, rozliczenie zlecenia z robocizną i podwykonawcami, wypłaty, pakiety, NIP, wyceny AI, szablony startowe, protokół odbioru, demo. |
+| `npm test` | Testy obliczeń: kwoty, VAT, daty i święta, rozliczenie zlecenia z robocizną i podwykonawcami, wypłaty, pakiety, NIP, wyceny AI, szablony startowe, protokół odbioru, przypomnienia, demo. |
 | `npm --prefix apps/web run db:generate -- --name opis-zmiany` | Tworzy migrację bazy po zmianie `apps/web/src/db/schema.ts`. Wygenerowany SQL warto przejrzeć: drizzle-kit przy przebudowie tabeli potrafi wstawić nazwy nowych kolumn jako tekst. |
 
 ## Pakiety
@@ -58,6 +58,7 @@ Zakres pakietów jest w `apps/web/src/lib/plans.ts`. Pakiet wybiera się przy re
 - **Strona dla klienta:** oferta z kwotą i przyciskiem akceptacji na górze, akceptacja online z imieniem i godziną, prośba o rozpoczęcie prac przed upływem 14 dni, potwierdzanie prac dodatkowych, terminy i płatności. Działa bez logowania, przez link z losowym kluczem.
 - **Prace dodatkowe:** wycena dopisywana po akceptacji oferty, klient potwierdza ją u siebie.
 - **Protokół odbioru:** zakładka „Odbiór” w zleceniu. Szef wpisuje dzień odbioru, usterki z terminem poprawek i uwagi, zakres prac bierze się z oferty i potwierdzonych prac dodatkowych. Klient na swojej stronie potwierdza odbiór (imię, data, godzina, IP) albo zgłasza uwagi. Potwierdza dokładnie tę wersję, którą widział: zmiana u szefa wymaga ponownego sprawdzenia. Po potwierdzeniu zlecenie przechodzi na „Zakończone”, a protokół można wydrukować albo zapisać jako PDF (`/klient/[token]/protokol`).
+- **Przypomnienia:** oferta, praca dodatkowa albo protokół bez odpowiedzi klienta od 3 dni trafia na górę karty „Czeka na klienta” na pulpicie, z przyciskami SMS, WhatsApp i e-mail. Otwierają gotową wiadomość z linkiem; program sam nic nie wysyła. Kliknięcie zapisuje przypomnienie w historii zlecenia (widzi je tylko szef), a sprawa wraca po kolejnych 3 dniach.
 - **Plan i kalendarz:** terminy dla właściciela, pracowników, ekip i podwykonawców (zależnie od pakietu), kilka osób naraz, ostrzeżenie, gdy ta sama osoba ma w tym czasie inne zlecenie, polskie święta. Klient widzi tylko daty.
 - **Pracownicy (Zespół, Firma):** stawka za godzinę, godziny przy zleceniach (stawka zapisana przy wpisie), zaliczki i wypłaty za miesiąc, „Wypłać resztę” jednym przyciskiem, lista płac z sumami.
 - **Aplikacja dla pracownika (Zespół, Firma):** szef tworzy na stronie pracownika osobisty link i wysyła go SMS-em albo WhatsAppem. Pracownik wchodzi bez hasła (`/pracownik`), wpisuje swoje godziny z ostatnich 31 dni, widzi terminy swoje i swojej ekipy na najbliższy tydzień oraz godziny i kwotę do wypłaty. Do panelu szefa nie ma wstępu (`requireUser` przekierowuje konta pracowników). Nowy link unieważnia stary, a wyłączenie dostępu albo oznaczenie, że pracownik nie pracuje, wylogowuje go ze wszystkich telefonów.

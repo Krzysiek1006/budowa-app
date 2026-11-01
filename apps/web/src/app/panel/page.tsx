@@ -3,15 +3,18 @@ import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { ChevronRight, Plus, Sparkles } from "lucide-react";
 import { AssigneeIcon, assigneeOf } from "@/components/panel/people";
-import { Card, EmptyState, LoadingList, Money, PageHeader, SkeletonBlock } from "@/components/panel/primitives";
+import { Card, Chip, EmptyState, LoadingList, Money, PageHeader, SkeletonBlock } from "@/components/panel/primitives";
+import { ReminderButtons } from "@/components/panel/reminder-buttons";
 import { RevenueChart } from "@/components/panel/revenue-chart";
 import { buttonClasses } from "@/components/ui";
-import { formatDateLong, formatDateRange, formatDayShort, isoInPoland, weekdayLong } from "@/lib/dates";
+import { addDays, formatDateLong, formatDateRange, formatDayShort, isoInPoland, weekdayLong, type ISODate } from "@/lib/dates";
 import { plural } from "@/lib/labels";
 import { formatPLN } from "@/lib/money";
 import { formatMonth } from "@/lib/payroll";
 import { planFeatures } from "@/lib/plans";
+import { daysSinceContact, reminderMessage, reminderSubject, REMIND_AFTER_DAYS, type ReminderTopic } from "@/lib/reminders";
 import { requireUser } from "@/server/auth";
+import { siteOrigin } from "@/server/origin";
 import { getDashboard } from "@/server/queries";
 import { todayInPoland } from "@/server/today";
 
@@ -81,7 +84,7 @@ async function Dashboard() {
   const today = await todayInPoland();
   const data = await getDashboard(user.company.id, user.company.plan, today);
   const features = planFeatures(user.company.plan);
-  const waitingCount = data.waitingQuotes.length + data.pendingOrders.length + data.openHandovers.length;
+  const origin = await siteOrigin();
   const firstSteps = [
     {
       href: "/panel/ustawienia",
@@ -201,43 +204,7 @@ async function Dashboard() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="Czeka na klienta" description={waitingCount ? plural(waitingCount, "sprawa", "sprawy", "spraw") : undefined} flush>
-          {waitingCount ? (
-            <ul className="divide-y divide-line">
-              {data.waitingQuotes.map((quote) => (
-                <ItemLink
-                  key={quote.id}
-                  href={`/panel/zlecenia/${quote.job.id}/wycena`}
-                  title={quote.job.title}
-                  meta={`${quote.job.client.name}, oferta nr ${quote.number}${
-                    quote.sentAt ? ` z ${formatDayShort(isoInPoland(quote.sentAt))}` : ""
-                  }`}
-                />
-              ))}
-              {data.pendingOrders.map((order) => (
-                <ItemLink
-                  key={order.id}
-                  href={`/panel/zlecenia/${order.job.id}/prace-dodatkowe`}
-                  title={`Praca dodatkowa: ${order.title}`}
-                  meta={`${order.job.client.name}, ${order.job.title}`}
-                  aside={<span className="font-semibold tabular-nums">{formatPLN(order.amountCents)}</span>}
-                />
-              ))}
-              {data.openHandovers.map((handover) => (
-                <ItemLink
-                  key={handover.id}
-                  href={`/panel/zlecenia/${handover.job.id}/odbior`}
-                  title={`Odbiór: ${handover.job.title}`}
-                  meta={`${handover.job.client.name}, ${
-                    handover.status === "rejected" ? "klient zgłosił uwagi, popraw protokół" : "protokół czeka na potwierdzenie"
-                  }`}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">Nic nie czeka na odpowiedź klienta.</p>
-          )}
-        </Card>
+        <WaitingForClient data={data} today={today} companyName={user.company.name} origin={origin} />
 
         <Card title="Nowe zapytania" flush>
           {data.newJobs.length ? (
@@ -307,5 +274,123 @@ function Tile({ href, label, value, hint, className = "" }: { href: string; labe
       <span className="figure mt-3 block text-3xl leading-none text-ink">{value}</span>
       <span className="mt-3 text-sm text-ink-muted">{hint}</span>
     </Link>
+  );
+}
+
+/**
+ * Sprawy czekające na klienta. Po kilku dniach bez odpowiedzi idą na górę z przyciskami przypomnienia:
+ * SMS, WhatsApp albo e-mail z gotowym tekstem i linkiem do strony klienta.
+ */
+function WaitingForClient({
+  data,
+  today,
+  companyName,
+  origin,
+}: {
+  data: Awaited<ReturnType<typeof getDashboard>>;
+  today: ISODate;
+  companyName: string;
+  origin: string;
+}) {
+  const items = [
+    ...data.waitingQuotes.map((quote) => ({
+      id: quote.id,
+      kind: "quote" as const,
+      href: `/panel/zlecenia/${quote.job.id}/wycena`,
+      title: quote.job.title,
+      meta: `${quote.job.client.name}, oferta nr ${quote.number}${quote.sentAt ? ` z ${formatDayShort(isoInPoland(quote.sentAt))}` : ""}`,
+      aside: null as ReactNode,
+      job: quote.job,
+      sentAt: quote.sentAt,
+      remindedAt: quote.remindedAt,
+      topic: {
+        kind: "quote",
+        number: quote.number,
+        jobTitle: quote.job.title,
+        validUntil: quote.sentAt ? addDays(isoInPoland(quote.sentAt), quote.validDays) : null,
+      } as ReminderTopic | null,
+      label: `oferta nr ${quote.number}, ${quote.job.client.name}`,
+    })),
+    ...data.pendingOrders.map((order) => ({
+      id: order.id,
+      kind: "changeOrder" as const,
+      href: `/panel/zlecenia/${order.job.id}/prace-dodatkowe`,
+      title: `Praca dodatkowa: ${order.title}`,
+      meta: `${order.job.client.name}, ${order.job.title}`,
+      aside: <span className="font-semibold tabular-nums">{formatPLN(order.amountCents)}</span>,
+      job: order.job,
+      sentAt: order.sentAt,
+      remindedAt: order.remindedAt,
+      topic: { kind: "changeOrder", title: order.title, jobTitle: order.job.title } as ReminderTopic | null,
+      label: `praca dodatkowa ${order.title}, ${order.job.client.name}`,
+    })),
+    ...data.openHandovers.map((handover) => ({
+      id: handover.id,
+      kind: "handover" as const,
+      href: `/panel/zlecenia/${handover.job.id}/odbior`,
+      title: `Odbiór: ${handover.job.title}`,
+      meta: `${handover.job.client.name}, ${
+        handover.status === "rejected" ? "klient zgłosił uwagi, popraw protokół" : "protokół czeka na potwierdzenie"
+      }`,
+      aside: null as ReactNode,
+      job: handover.job,
+      sentAt: handover.sentAt,
+      remindedAt: handover.remindedAt,
+      // Przy uwagach klienta ruch jest po stronie szefa, więc bez przypomnienia.
+      topic: handover.status === "sent" ? ({ kind: "handover", jobTitle: handover.job.title } as ReminderTopic) : null,
+      label: `odbiór ${handover.job.title}, ${handover.job.client.name}`,
+    })),
+  ].map((item) => {
+    const days = item.topic ? daysSinceContact(item.sentAt, item.remindedAt, today) : null;
+    return { ...item, days, due: days !== null && days >= REMIND_AFTER_DAYS };
+  });
+  const dueCount = items.filter((item) => item.due).length;
+
+  return (
+    <Card
+      title="Czeka na klienta"
+      description={
+        items.length
+          ? `${plural(items.length, "sprawa", "sprawy", "spraw")}${dueCount ? `, ${dueCount} do przypomnienia` : ""}`
+          : undefined
+      }
+      flush
+    >
+      {items.length ? (
+        <ul className="divide-y divide-line">
+          {[...items.filter((item) => item.due), ...items.filter((item) => !item.due)].map((item) =>
+            item.due && item.topic && item.days !== null ? (
+              <li key={item.id} className="px-4 py-3 sm:px-5">
+                <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1.5">
+                  <Link href={item.href} className="min-w-0 no-underline">
+                    <span className="block font-medium text-ink">{item.title}</span>
+                    <span className="block text-sm text-ink-muted">
+                      {item.meta}
+                      {item.remindedAt ? `, przypomniano ${formatDayShort(isoInPoland(item.remindedAt))}` : ""}
+                    </span>
+                  </Link>
+                  <Chip tone="warning">{item.days} dni bez odpowiedzi</Chip>
+                </div>
+                <div className="mt-2.5">
+                  <ReminderButtons
+                    kind={item.kind}
+                    id={item.id}
+                    phone={item.job.client.phone}
+                    email={item.job.client.email}
+                    subject={reminderSubject(item.topic)}
+                    text={`${reminderMessage(companyName, item.topic, today)} ${origin}/klient/${item.job.clientToken}`}
+                    label={item.label}
+                  />
+                </div>
+              </li>
+            ) : (
+              <ItemLink key={item.id} href={item.href} title={item.title} meta={item.meta} aside={item.aside} />
+            ),
+          )}
+        </ul>
+      ) : (
+        <p className="px-4 pb-4 text-sm text-ink-muted sm:px-5">Nic nie czeka na odpowiedź klienta.</p>
+      )}
+    </Card>
   );
 }

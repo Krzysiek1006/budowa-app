@@ -324,18 +324,18 @@ export async function getDashboard(companyId: string, plan: Plan, today: ISODate
       db.query.quotes.findMany({
         where: and(eq(quotes.companyId, companyId), eq(quotes.status, "sent")),
         orderBy: asc(quotes.sentAt),
-        with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
+        with: { job: { columns: { id: true, title: true, clientToken: true }, with: { client: { columns: { name: true, phone: true, email: true } } } } },
       }),
       db.query.changeOrders.findMany({
         where: and(eq(changeOrders.companyId, companyId), eq(changeOrders.status, "sent")),
         orderBy: asc(changeOrders.sentAt),
-        with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
+        with: { job: { columns: { id: true, title: true, clientToken: true }, with: { client: { columns: { name: true, phone: true, email: true } } } } },
       }),
       // Protokoły u klienta i te, do których klient zgłosił uwagi.
       db.query.handovers.findMany({
         where: and(eq(handovers.companyId, companyId), inArray(handovers.status, ["sent", "rejected"])),
         orderBy: asc(handovers.updatedAt),
-        with: { job: { columns: { id: true, title: true }, with: { client: { columns: { name: true } } } } },
+        with: { job: { columns: { id: true, title: true, clientToken: true }, with: { client: { columns: { name: true, phone: true, email: true } } } } },
       }),
       listJobs(companyId),
       db.$count(crews, eq(crews.companyId, companyId)),

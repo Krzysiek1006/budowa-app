@@ -12,6 +12,15 @@ function whatsappNumber(phone: string | null) {
   return digits.replace(/^00/, "");
 }
 
+/** Linki otwierające wiadomość z gotowym tekstem w SMS-ach, WhatsAppie i poczcie. */
+export function messageLinks({ phone, email, subject, text }: { phone: string | null; email: string | null; subject: string; text: string }) {
+  return {
+    sms: `sms:${phone ? phone.replace(/[^\d+]/g, "") : ""}?&body=${encodeURIComponent(text)}`,
+    whatsapp: `https://wa.me/${whatsappNumber(phone)}?text=${encodeURIComponent(text)}`,
+    email: `mailto:${email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`,
+  };
+}
+
 /**
  * Link dla klienta z gotowymi sposobami wysłania: kopiuj, SMS, WhatsApp, e-mail.
  * Nic nie wysyłamy z serwera: otwiera się aplikacja na telefonie lub komputerze właściciela.
@@ -36,8 +45,7 @@ export function ShareLink({
   previewLabel?: string | null;
 }) {
   const [copied, setCopied] = useState(false);
-  const text = `${message} ${url}`;
-  const smsTarget = phone ? phone.replace(/[^\d+]/g, "") : "";
+  const links = messageLinks({ phone, email, subject, text: `${message} ${url}` });
 
   async function copy() {
     try {
@@ -71,12 +79,12 @@ export function ShareLink({
         {copied ? "Link skopiowany do schowka." : ""}
       </p>
       <div className="flex flex-wrap gap-2">
-        <a href={`sms:${smsTarget}?&body=${encodeURIComponent(text)}`} className={buttonClasses("secondary", "md", "no-underline")}>
+        <a href={links.sms} className={buttonClasses("secondary", "md", "no-underline")}>
           <MessageSquareText aria-hidden="true" size={16} strokeWidth={1.75} />
           SMS
         </a>
         <a
-          href={`https://wa.me/${whatsappNumber(phone)}?text=${encodeURIComponent(text)}`}
+          href={links.whatsapp}
           target="_blank"
           rel="noreferrer"
           className={buttonClasses("secondary", "md", "no-underline")}
@@ -85,7 +93,7 @@ export function ShareLink({
           WhatsApp
         </a>
         <a
-          href={`mailto:${email ?? ""}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(text)}`}
+          href={links.email}
           className={buttonClasses("secondary", "md", "no-underline")}
         >
           <Mail aria-hidden="true" size={16} strokeWidth={1.75} />

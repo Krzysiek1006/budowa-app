@@ -155,6 +155,8 @@ export const quotes = sqliteTable(
     /** Warunki widoczne dla klienta: termin, materiały, płatności. */
     terms: text("terms"),
     sentAt: integer("sent_at", { mode: "timestamp_ms" }),
+    /** Ostatnie przypomnienie klientowi wysłane przez szefa z telefonu. */
+    remindedAt: integer("reminded_at", { mode: "timestamp_ms" }),
     decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
     decidedName: text("decided_name"),
     decidedIp: text("decided_ip"),
@@ -231,6 +233,7 @@ export const changeOrders = sqliteTable(
     amountCents: integer("amount_cents").notNull(),
     status: text("status", { enum: DECISION }).notNull().default("draft"),
     sentAt: integer("sent_at", { mode: "timestamp_ms" }),
+    remindedAt: integer("reminded_at", { mode: "timestamp_ms" }),
     decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
     decidedName: text("decided_name"),
     decidedIp: text("decided_ip"),
@@ -259,6 +262,7 @@ export const handovers = sqliteTable(
     notes: text("notes"),
     status: text("status", { enum: DECISION }).notNull().default("draft"),
     sentAt: integer("sent_at", { mode: "timestamp_ms" }),
+    remindedAt: integer("reminded_at", { mode: "timestamp_ms" }),
     decidedAt: integer("decided_at", { mode: "timestamp_ms" }),
     decidedName: text("decided_name"),
     decidedIp: text("decided_ip"),
