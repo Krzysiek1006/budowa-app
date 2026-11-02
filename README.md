@@ -26,7 +26,7 @@ npm run dev
 
 Aplikacja będzie pod adresem http://localhost:3000. Panel firmy jest pod `/panel`.
 
-Na stronie logowania jest przycisk „Wejdź do konta demo”. Zakłada on konto w pakiecie Firma z przykładowymi klientami, zleceniami, dwiema ekipami, pięcioma pracownikami z godzinami i zaliczkami oraz dwoma podwykonawcami. Konto demo jest wspólne dla wszystkich i odświeża się raz na dobę, dlatego decyzje klienta w demo (akceptacja oferty, prace dodatkowe, odbiór) zapisują się bez adresu IP i przeglądarki, a adresu `demo@ekipo.local` nie da się zarejestrować. Można też założyć własne konto pod `/rejestracja` i wybrać pakiet; link `/rejestracja?pakiet=solo` (albo `zespol`, `firma`) od razu go zaznacza. Rejestracja jest otwarta tylko lokalnie: w wersji produkcyjnej jest zamknięta (strona pokazuje informację i wejście do demo, a akcja `register` odmawia), dopóki nie ustawisz `REGISTRATION_OPEN=1`. Przed otwarciem potrzebne są polityka prywatności i regulamin. Baza danych to lokalny plik `apps/web/.data/budowa.db`, który powstaje sam przy pierwszym uruchomieniu. Żeby zacząć od zera, wystarczy go usunąć przy zatrzymanym serwerze.
+Na stronie logowania jest przycisk „Wejdź do konta demo”. Zakłada on konto w pakiecie Firma z przykładowymi klientami, zleceniami, dwiema ekipami, pięcioma pracownikami z godzinami i zaliczkami oraz dwoma podwykonawcami. Konto demo jest wspólne dla wszystkich i powstaje od nowa przy pierwszym wejściu do demo każdego dnia (czasu polskiego), dlatego decyzje klienta w demo (akceptacja oferty, prace dodatkowe, odbiór) zapisują się bez adresu IP i przeglądarki, a adresu `demo@ekipo.local` nie da się zarejestrować. Można też założyć własne konto pod `/rejestracja` i wybrać pakiet; link `/rejestracja?pakiet=solo` (albo `zespol`, `firma`) od razu go zaznacza. Rejestracja jest otwarta tylko lokalnie: w wersji produkcyjnej jest zamknięta (strona pokazuje informację i wejście do demo, a akcja `register` odmawia), dopóki nie ustawisz `REGISTRATION_OPEN=1`. Przed otwarciem potrzebne są polityka prywatności i regulamin. Baza danych to lokalny plik `apps/web/.data/budowa.db`, który powstaje sam przy pierwszym uruchomieniu. Żeby zacząć od zera, wystarczy go usunąć przy zatrzymanym serwerze.
 
 Pozostałe polecenia:
 
@@ -93,6 +93,7 @@ Wzór jest w `apps/web/.env.example`. Lokalnie nic nie trzeba ustawiać.
 | `DEMO_LOGIN` | `1` pokazuje przycisk konta demo także w wersji produkcyjnej. |
 | `REGISTRATION_OPEN` | `1` otwiera zakładanie kont w wersji produkcyjnej. Bez tego jest samo logowanie i demo. |
 | `DB_AUTO_MIGRATE` | `0` wyłącza automatyczne migracje bazy przy pierwszym połączeniu. |
+| `LOGIN_HASH_SECRET` | Opcjonalnie stały klucz do skrótów adresu e-mail i IP w tabeli nieudanych logowań (sam adres nie trafia do bazy). Bez niego każde budowanie losuje własny klucz (`next.config.ts`). Nie wpisuj tu tokenu bazy: dostawca bazy dostaje go z każdym zapytaniem. |
 | `ANTHROPIC_API_KEY` | Klucz do wycen AI. |
 | `AI_QUOTE_MODEL` | Opcjonalnie inny model do wycen AI. |
 | `AI_DAILY_LIMIT` | Ile szkiców AI może przygotować jedna firma w ciągu doby. Domyślnie 20. |
@@ -116,7 +117,7 @@ Aplikacja potrzebuje serwera z Node.js, na przykład Vercel albo własnego VPS. 
 
 ## Przed publikacją strony
 
-1. Uzupełnij dane w `apps/web/src/content/site.ts`: telefon, e-mail, ceny trzech pakietów, czy ceny są netto czy brutto, czy opłata jest za firmę czy za użytkownika, dane firmy. Każde puste pole jest na stronie widoczne jako oznaczony chip, np. [CENA].
+1. Uzupełnij dane w `apps/web/src/content/site.ts`: telefon, e-mail, ceny trzech pakietów, czy ceny są netto czy brutto, czy opłata jest za firmę czy za użytkownika, dane firmy. Puste pola kontaktu i danych firmy są na stronie widoczne jako oznaczony chip, np. [TELEFON]. Pakiet bez ceny pokazuje „Cenę podamy wkrótce”, a zdanie o netto/brutto i sposobie opłaty (z chipami, jeśli są puste) pojawia się dopiero po wpisaniu pierwszej ceny.
 2. Podłącz formularz kontaktowy: wpisz adres usługi przyjmującej zgłoszenia (np. Formspree) w `contactForm.endpoint`. Dopóki pole jest puste, formularz działa w trybie demonstracyjnym i mówi o tym wprost.
 3. Wpisz treść polityki prywatności w `apps/web/src/app/polityka-prywatnosci/page.tsx`, razem z informacją o wycenach AI.
 4. Sprawdź, czy opis funkcji na stronie zgadza się z tym, co program faktycznie umie w dniu publikacji. Podglądy programu na stronie są rysowane w HTML na przykładowych danych (`apps/web/src/components/hero-preview.tsx` i `feature-shots.tsx`).

@@ -18,13 +18,16 @@ export interface PlanInfo {
   features: string[];
 }
 
+/** Pozycja o wycenach AI. Bez klucza API na serwerze piszemy przy niej „wkrótce” (`planFeatureList`). */
+const AI_QUOTES_FEATURE = "Wyceny z katalogu stawek i wyceny AI";
+
 export const planInfo: Record<Plan, PlanInfo> = {
   solo: {
     name: "Solo",
     forWhom: "Pracujesz sam, bez pracowników.",
     features: [
       "Zlecenia, klienci i kalendarz",
-      "Wyceny z katalogu stawek i wyceny AI",
+      AI_QUOTES_FEATURE,
       "Strona oferty z akceptacją online",
       "Prace dodatkowe potwierdzane przez klienta",
       "Wpłaty, koszty i wynik na zleceniu",
@@ -52,6 +55,13 @@ export const planInfo: Record<Plan, PlanInfo> = {
     ],
   },
 };
+
+/** Funkcje pakietu do pokazania. `aiSoon`: wyceny AI jeszcze nie działają na tym serwerze. */
+export function planFeatureList(plan: Plan, aiSoon: boolean): string[] {
+  return planInfo[plan].features.map((feature) =>
+    aiSoon && feature === AI_QUOTES_FEATURE ? "Wyceny z katalogu stawek, wyceny AI wkrótce" : feature,
+  );
+}
 
 export interface PlanFeatures {
   workers: boolean;

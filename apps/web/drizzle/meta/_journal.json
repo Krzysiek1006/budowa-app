@@ -50,6 +50,20 @@
       "when": 1793573094593,
       "tag": "0006_przypomnienia",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1793617378165,
+      "tag": "0007_nieudane_logowania_bez_adresow",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1793619780312,
+      "tag": "0008_sesje_bez_zapamietania",
+      "breakpoints": true
     }
   ]
 }

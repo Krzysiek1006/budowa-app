@@ -13,6 +13,7 @@ export async function findWorkerAccess(token: string) {
       workerId: workers.id,
       workerName: workers.name,
       userId: users.id,
+      companyId: workers.companyId,
       companyName: companies.name,
       plan: companies.plan,
     })

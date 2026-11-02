@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Barlow, Barlow_Semi_Condensed } from "next/font/google";
 import { brand } from "@/content/brand";
+import { aiConfigured } from "@/server/ai-config";
 import "./globals.css";
 
 const barlow = Barlow({
@@ -19,7 +20,7 @@ const barlowSemi = Barlow_Semi_Condensed({
 
 export const metadata: Metadata = {
   title: `${brand.name}: ${brand.tagline}`,
-  description: brand.description,
+  description: aiConfigured() ? brand.description : brand.descriptionAiSoon,
 };
 
 export const viewport: Viewport = {

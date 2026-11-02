@@ -4,23 +4,34 @@ import { useActionState } from "react";
 import { Printer } from "lucide-react";
 import { CheckboxField, FormAlert, SubmitButton, TextAreaField, TextField, valueOf } from "@/components/panel/forms";
 import { buttonClasses } from "@/components/ui";
-import { initialFormState } from "@/lib/form-state";
+import { initialFormState, type FormState } from "@/lib/form-state";
 import { acceptQuote, confirmHandover, decideChangeOrder, rejectHandover, rejectQuote } from "@/server/actions/portal";
 
-export function AcceptQuoteForm({ token, offerLabel }: { token: string; offerLabel: string }) {
+/** Imię w zleceniach z konta demo: zmyślone od razu, bo to, co ktoś tu wpisze, widzą inni odwiedzający. */
+const DEMO_NAME = "Jan Przykładowy";
+
+/** Imię i nazwisko osoby, która decyduje. W demo bez podpowiedzi z przeglądarki, która podsunęłaby prawdziwe nazwisko. */
+function NameField({ id, demo, state, error }: { id: string; demo: boolean; state: FormState; error?: string }) {
+  return (
+    <TextField
+      id={id}
+      name="name"
+      label="Imię i nazwisko"
+      autoComplete={demo ? "off" : "name"}
+      defaultValue={valueOf(state, "name", demo ? DEMO_NAME : null)}
+      hint={demo ? "Konto demo: zostaw zmyślone imię i nazwisko." : undefined}
+      error={error}
+    />
+  );
+}
+
+export function AcceptQuoteForm({ token, offerLabel, demo }: { token: string; offerLabel: string; demo: boolean }) {
   const [state, action] = useActionState(acceptQuote, initialFormState);
   const errors = state.errors ?? {};
   return (
     <form action={action} noValidate className="space-y-4">
       <input type="hidden" name="token" value={token} />
-      <TextField
-        id="accept-name"
-        name="name"
-        label="Imię i nazwisko"
-        autoComplete="name"
-        defaultValue={valueOf(state, "name")}
-        error={errors.name}
-      />
+      <NameField id="accept-name" demo={demo} state={state} error={errors.name} />
       {/* Po błędzie (np. brak nazwiska) React czyści formularz, więc przywracamy zaznaczenia klienta. */}
       <CheckboxField
         id="accept-ok"
@@ -47,12 +58,12 @@ export function AcceptQuoteForm({ token, offerLabel }: { token: string; offerLab
   );
 }
 
-export function RejectQuoteForm({ token }: { token: string }) {
+export function RejectQuoteForm({ token, demo }: { token: string; demo: boolean }) {
   const [state, action] = useActionState(rejectQuote, initialFormState);
   return (
     <form action={action} noValidate className="space-y-3">
       <input type="hidden" name="token" value={token} />
-      <TextField id="reject-name" name="name" label="Imię i nazwisko" autoComplete="name" error={state.errors?.name} />
+      <NameField id="reject-name" demo={demo} state={state} error={state.errors?.name} />
       <FormAlert state={state.errors ? {} : state} />
       <SubmitButton variant="secondary" pendingLabel="Zapisywanie…">
         Nie akceptuję oferty
@@ -61,21 +72,24 @@ export function RejectQuoteForm({ token }: { token: string }) {
   );
 }
 
-export function DecideChangeOrderForm({ token, changeOrderId, title }: { token: string; changeOrderId: string; title: string }) {
+export function DecideChangeOrderForm({
+  token,
+  changeOrderId,
+  title,
+  demo,
+}: {
+  token: string;
+  changeOrderId: string;
+  title: string;
+  demo: boolean;
+}) {
   const [state, action] = useActionState(decideChangeOrder, initialFormState);
   const id = `decide-${changeOrderId}`;
   return (
     <form action={action} noValidate className="space-y-3">
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="changeOrderId" value={changeOrderId} />
-      <TextField
-        id={`${id}-name`}
-        name="name"
-        label="Imię i nazwisko"
-        autoComplete="name"
-        defaultValue={valueOf(state, "name")}
-        error={state.errors?.name}
-      />
+      <NameField id={`${id}-name`} demo={demo} state={state} error={state.errors?.name} />
       <FormAlert state={state.errors ? {} : state} />
       <div className="flex flex-wrap gap-2">
         {/* Tytuł pracy tylko dla czytników ekranu: na telefonie długi napis wychodził poza kartę. */}
@@ -90,21 +104,24 @@ export function DecideChangeOrderForm({ token, changeOrderId, title }: { token: 
   );
 }
 
-export function ConfirmHandoverForm({ token, version, confirmLabel }: { token: string; version: number; confirmLabel: string }) {
+export function ConfirmHandoverForm({
+  token,
+  version,
+  confirmLabel,
+  demo,
+}: {
+  token: string;
+  version: number;
+  confirmLabel: string;
+  demo: boolean;
+}) {
   const [state, action] = useActionState(confirmHandover, initialFormState);
   const errors = state.errors ?? {};
   return (
     <form action={action} noValidate className="space-y-4">
       <input type="hidden" name="token" value={token} />
       <input type="hidden" name="version" value={version} />
-      <TextField
-        id="handover-name"
-        name="name"
-        label="Imię i nazwisko"
-        autoComplete="name"
-        defaultValue={valueOf(state, "name")}
-        error={errors.name}
-      />
+      <NameField id="handover-name" demo={demo} state={state} error={errors.name} />
       <CheckboxField
         id="handover-ok"
         name="confirm"
@@ -123,7 +140,7 @@ export function ConfirmHandoverForm({ token, version, confirmLabel }: { token: s
   );
 }
 
-export function HandoverRemarksForm({ token }: { token: string }) {
+export function HandoverRemarksForm({ token, demo }: { token: string; demo: boolean }) {
   const [state, action] = useActionState(rejectHandover, initialFormState);
   const errors = state.errors ?? {};
   return (
@@ -137,14 +154,7 @@ export function HandoverRemarksForm({ token }: { token: string }) {
         defaultValue={valueOf(state, "comment")}
         error={errors.comment}
       />
-      <TextField
-        id="handover-remarks-name"
-        name="name"
-        label="Imię i nazwisko"
-        autoComplete="name"
-        defaultValue={valueOf(state, "name")}
-        error={errors.name}
-      />
+      <NameField id="handover-remarks-name" demo={demo} state={state} error={errors.name} />
       <FormAlert state={state.errors ? {} : state} />
       <SubmitButton variant="secondary" pendingLabel="Zapisywanie…">
         Zgłaszam uwagi

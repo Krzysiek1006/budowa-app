@@ -20,12 +20,13 @@ export default function LoginPage() {
       <div className="rounded-xl bg-surface p-5 shadow-sheet sm:p-7">
         <LoginForm canRegister={registrationOpen()} />
       </div>
+      <p className="text-sm text-ink-muted">Pracownicy wchodzą bez hasła, przez link od szefa.</p>
       {demoLoginEnabled() ? (
         <div className="rounded-xl border border-dashed border-line-strong/50 p-5">
           <p className="font-semibold">Chcesz tylko zobaczyć program?</p>
           <p className="mt-1 text-sm text-ink-muted">
-            Konto demo ma przykładowych klientów, zlecenia, pracowników z godzinami i podwykonawców. Dane odświeżają się raz na dobę,
-            więc zmiany w nim nie zostają na stałe.
+            Konto demo ma przykładowych klientów, zlecenia, pracowników z godzinami i podwykonawców. Jest wspólne dla wszystkich
+            odwiedzających, więc nie wpisuj w nim prawdziwych danych osób. Dane kasujemy przy pierwszym wejściu do demo każdego dnia.
           </p>
           <form action={demoLogin} className="mt-4">
             <SubmitButton variant="secondary" className="w-full" pendingLabel="Otwieranie…">

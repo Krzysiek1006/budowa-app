@@ -80,19 +80,21 @@ export async function register(_prev: FormState, formData: FormData): Promise<Fo
 const loginSchema = z.object({
   email,
   password: z.string().min(1, "Wpisz hasło.").max(200),
+  remember: checkbox,
 });
 
 export async function login(_prev: FormState, formData: FormData): Promise<FormState> {
   const parsed = parseForm(loginSchema, formData);
   if (!parsed.success) return parsed.state;
-  const { email: address, password } = parsed.data;
+  const { email: address, password, remember } = parsed.data;
+  const values = { email: address, remember: remember ? "on" : "" };
 
   const ip = await clientIp();
   if (await loginBlocked(address, ip)) {
     return {
       ok: false,
       message: "Za dużo nieudanych prób logowania. Odczekaj 15 minut i spróbuj ponownie.",
-      values: { email: address },
+      values,
     };
   }
 
@@ -105,11 +107,11 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const valid = user ? await verifyPassword(password, user.passwordHash) : await verifyAgainstDummy(password);
   if (!user || !valid) {
     await recordFailedLogin(address, ip);
-    return { ok: false, message: "Nieprawidłowy e-mail lub hasło.", values: { email: address } };
+    return { ok: false, message: "Nieprawidłowy e-mail lub hasło.", values };
   }
 
   await clearFailedLogins(address);
-  await startSession(user.id);
+  await startSession(user.id, { remember });
   redirect("/panel");
 }
 
@@ -120,7 +122,8 @@ export async function logout() {
 
 /**
  * Konto demo z przykładowymi danymi. Działa tylko lokalnie albo z DEMO_LOGIN=1.
- * Daty w przykładach liczą się od dnia założenia, więc raz na dobę konto powstaje od nowa.
+ * Daty w przykładach liczą się od dnia założenia, więc konto powstaje od nowa przy pierwszym wejściu każdego dnia.
+ * Do demo wchodzi się bez „Zapamiętaj mnie”: ciasteczko sesyjne i najwyżej 12 godzin.
  */
 export async function demoLogin() {
   if (!demoLoginEnabled()) redirect("/logowanie");
@@ -143,7 +146,7 @@ export async function demoLogin() {
     await db.insert(companies).values({
       id: companyId,
       name: "Firma demo",
-      phone: "600 000 000",
+      phone: "000 000 000",
       email: DEMO_EMAIL,
       address: "ul. Przykładowa 1, Wrocław",
       plan: "firma",

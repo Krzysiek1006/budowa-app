@@ -9,7 +9,10 @@ import { companies, sessions, users, workers } from "@/db/schema";
 import { planFeatures, type Plan } from "@/lib/plans";
 
 export const SESSION_COOKIE = "budowa_session";
-const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+/** Bez „Zapamiętaj mnie” ciasteczko jest sesyjne (przeglądarka zwykle usuwa je po zamknięciu), a sesja w bazie wygasa po 12 godzinach. */
+const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+/** Z „Zapamiętaj mnie” ciasteczko i sesja działają 30 dni. Trwałe ciasteczko logowania wymaga zgody, stąd osobne pole. */
+const REMEMBER_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 // ---------- Hasła (scrypt z losową solą) ----------
 
@@ -49,9 +52,10 @@ function hashToken(token: string) {
   return createHash("sha256").update(token).digest("base64url");
 }
 
-export async function startSession(userId: string) {
+/** Loguje na tym urządzeniu. `remember` tylko wtedy, gdy ktoś sam zaznaczył „Zapamiętaj mnie”. */
+export async function startSession(userId: string, { remember = false }: { remember?: boolean } = {}) {
   const token = randomBytes(32).toString("base64url");
-  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  const expiresAt = new Date(Date.now() + (remember ? REMEMBER_TTL_MS : SESSION_TTL_MS));
   const db = await getDb();
   await db.insert(sessions).values({ id: hashToken(token), userId, expiresAt });
   (await cookies()).set(SESSION_COOKIE, token, {
@@ -59,7 +63,8 @@ export async function startSession(userId: string) {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
     path: "/",
-    expires: expiresAt,
+    // Bez daty ważności przeglądarka zwykle usuwa ciasteczko po zamknięciu; sesja w bazie i tak wygasa po 12 godzinach.
+    ...(remember ? { expires: expiresAt } : {}),
   });
 }
 
@@ -170,10 +175,24 @@ export async function requireWorker() {
   return { user, worker };
 }
 
-/** Czy pokazywać logowanie do konta demo (lokalnie zawsze, w produkcji tylko z DEMO_LOGIN=1). */
-/** Konto demo jest wspólne dla wszystkich odwiedzających i odświeża się codziennie. Adresu nie da się zarejestrować. */
+/**
+ * Konto demo jest wspólne dla wszystkich odwiedzających. Powstaje od nowa przy pierwszym wejściu do demo
+ * każdego dnia (czasu polskiego). Adresu nie da się zarejestrować.
+ */
 export const DEMO_EMAIL = "demo@ekipo.local";
 
+/** Czy firma to konto demo. Po koncie właściciela: e-mail firmy w demo mógł kiedyś zmienić każdy, adresu konta nie. */
+export async function isDemoCompany(companyId: string): Promise<boolean> {
+  const db = await getDb();
+  const [owner] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.companyId, companyId), eq(users.email, DEMO_EMAIL)))
+    .limit(1);
+  return Boolean(owner);
+}
+
+/** Czy pokazywać logowanie do konta demo (lokalnie zawsze, w produkcji tylko z DEMO_LOGIN=1). */
 export function demoLoginEnabled() {
   return process.env.NODE_ENV !== "production" || process.env.DEMO_LOGIN === "1";
 }

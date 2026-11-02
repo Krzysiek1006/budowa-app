@@ -1,4 +1,5 @@
 import "server-only";
+import { createHmac, randomBytes } from "node:crypto";
 import { and, count, eq, gt, lt } from "drizzle-orm";
 import { headers } from "next/headers";
 import { getDb } from "@/db";
@@ -61,31 +62,51 @@ export async function clientIp(): Promise<string | null> {
   return h.get("x-forwarded-for")?.split(",")[0]?.trim() || h.get("x-real-ip") || null;
 }
 
+/** Zapas, gdyby budowanie nie wstawiło klucza: losowy dla tego procesu, więc też nigdy nie trafia do bazy. */
+const PROCESS_KEY = randomBytes(32).toString("base64url");
+
+/**
+ * Klucz do skrótów w tabeli nieudanych logowań. Nie może go znać dostawca bazy, więc to nigdy nie jest token bazy
+ * (klient libSQL wysyła go z każdym zapytaniem). LOGIN_HASH_SECRET albo klucz losowany przy budowaniu (next.config.ts).
+ */
+function attemptKey() {
+  return process.env.LOGIN_HASH_SECRET || process.env.LOGIN_HASH_BUILD_KEY || PROCESS_KEY;
+}
+
+/** Skrót HMAC adresu e-mail albo IP: wystarcza do liczenia prób, a samego adresu się z niego nie odczyta. */
+function attemptHash(kind: "email" | "ip", value: string) {
+  return createHmac("sha256", attemptKey()).update(`${kind}:${value}`).digest("base64url");
+}
+
 /** Za dużo nieudanych logowań w ostatnich 15 minutach na ten adres e-mail albo z tego IP. */
 export async function loginBlocked(email: string, ip: string | null): Promise<boolean> {
   const db = await getDb();
   const since = new Date(Date.now() - LOGIN_WINDOW_MS);
+  // Starsze próby nie liczą się do blokady, więc nie ma po co ich trzymać.
+  await db.delete(loginAttempts).where(lt(loginAttempts.createdAt, since));
   const [byEmail] = await db
     .select({ value: count() })
     .from(loginAttempts)
-    .where(and(eq(loginAttempts.email, email), gt(loginAttempts.createdAt, since)));
+    .where(and(eq(loginAttempts.emailHash, attemptHash("email", email)), gt(loginAttempts.createdAt, since)));
   if (byEmail.value >= LOGIN_MAX_PER_EMAIL) return true;
   if (!ip) return false;
   const [byIp] = await db
     .select({ value: count() })
     .from(loginAttempts)
-    .where(and(eq(loginAttempts.ip, ip), gt(loginAttempts.createdAt, since)));
+    .where(and(eq(loginAttempts.ipHash, attemptHash("ip", ip)), gt(loginAttempts.createdAt, since)));
   return byIp.value >= LOGIN_MAX_PER_IP;
 }
 
+/** Zapis nieudanej próby. Wywoływać po loginBlocked, które przy okazji usuwa stare wpisy. */
 export async function recordFailedLogin(email: string, ip: string | null) {
   const db = await getDb();
-  await db.insert(loginAttempts).values({ id: newId(), email, ip });
-  await db.delete(loginAttempts).where(lt(loginAttempts.createdAt, new Date(Date.now() - DAY_MS)));
+  await db
+    .insert(loginAttempts)
+    .values({ id: newId(), emailHash: attemptHash("email", email), ipHash: ip ? attemptHash("ip", ip) : null });
 }
 
 /** Po udanym logowaniu wcześniejsze pomyłki z tym adresem już się nie liczą. */
 export async function clearFailedLogins(email: string) {
   const db = await getDb();
-  await db.delete(loginAttempts).where(eq(loginAttempts.email, email));
+  await db.delete(loginAttempts).where(eq(loginAttempts.emailHash, attemptHash("email", email)));
 }

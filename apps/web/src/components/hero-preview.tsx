@@ -71,12 +71,13 @@ function PhotoFloor() {
   );
 }
 
-export function HeroPreview() {
+/** `aiSoon`: wyceny AI jeszcze nie działają na tym serwerze, więc przykład jest opisany jako funkcja, która dopiero będzie. */
+export function HeroPreview({ aiSoon }: { aiSoon: boolean }) {
   return (
     <figure className="m-0 min-w-0">
       <div
         role="img"
-        aria-label="Przykład: szkic wyceny remontu łazienki przygotowany przez AI z dwóch zdjęć i krótkiego opisu. Pięć pozycji, razem 5 540 zł netto. Dwie ceny pochodzą z katalogu stawek, trzy są szacunkowe."
+        aria-label={`${aiSoon ? "Wyceny AI, funkcja dostępna wkrótce. " : ""}Przykład: szkic wyceny remontu łazienki przygotowany przez AI z dwóch zdjęć i krótkiego opisu. Pięć pozycji, razem 5 540 zł netto. Dwie ceny pochodzą z katalogu stawek, trzy są szacunkowe.`}
         className="overflow-hidden rounded-xl bg-surface shadow-window"
       >
         <div className="flex items-center gap-3 border-b border-line px-4 py-3">
@@ -87,7 +88,7 @@ export function HeroPreview() {
           </p>
           <span className="ml-auto inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-2.5 py-1 text-xs font-semibold text-ink">
             <Sparkles aria-hidden="true" size={13} strokeWidth={2} />
-            Szkic z AI
+            {aiSoon ? "Szkic z AI, wkrótce" : "Szkic z AI"}
           </span>
         </div>
 
@@ -156,7 +157,9 @@ export function HeroPreview() {
         </div>
       </div>
       <figcaption className="mt-3 text-xs text-ink-muted">
-        Przykład na przykładowych danych. Każdą pozycję szkicu sprawdzasz i poprawiasz, zanim trafi do oferty.
+        {aiSoon
+          ? "Przykład na przykładowych danych. Wyceny AI włączymy wkrótce. Każdą pozycję szkicu sprawdzisz i poprawisz, zanim trafi do oferty."
+          : "Przykład na przykładowych danych. Każdą pozycję szkicu sprawdzasz i poprawiasz, zanim trafi do oferty."}
       </figcaption>
     </figure>
   );

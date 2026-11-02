@@ -32,6 +32,13 @@ export function LoginForm({ canRegister }: { canRegister: boolean }) {
         error={state.errors?.password}
         required
       />
+      <CheckboxField
+        id="login-remember"
+        name="remember"
+        label="Zapamiętaj mnie na 30 dni"
+        description="Plik cookie zapamięta logowanie w tej przeglądarce. Bez zaznaczenia logowanie wygaśnie najpóźniej po 12 godzinach. Na cudzym komputerze nie zaznaczaj."
+        defaultChecked={state.values?.remember === "on"}
+      />
       <FormAlert state={state.ok ? {} : { ok: false, message: state.errors ? undefined : state.message }} />
       <SubmitButton size="lg" className="w-full" pendingLabel="Logowanie…">
         Zaloguj się
@@ -48,14 +55,14 @@ export function LoginForm({ canRegister }: { canRegister: boolean }) {
   );
 }
 
-export function RegisterForm({ defaultPlan = "zespol" }: { defaultPlan?: Plan }) {
+export function RegisterForm({ defaultPlan = "zespol", aiSoon }: { defaultPlan?: Plan; aiSoon: boolean }) {
   const [state, action] = useActionState(register, initialFormState);
   const plan = isPlan(state.values?.plan) ? state.values.plan : defaultPlan;
   return (
     <form action={action} noValidate className="space-y-6">
       <fieldset>
         <legend className="heading mb-3 text-xl">Pakiet</legend>
-        <PlanOptions defaultPlan={plan} idPrefix="reg-plan" />
+        <PlanOptions defaultPlan={plan} idPrefix="reg-plan" aiSoon={aiSoon} />
         {state.errors?.plan ? <p className="mt-2 text-sm text-danger">{state.errors.plan}</p> : null}
       </fieldset>
       <fieldset className="space-y-4 rounded-xl bg-surface p-5 shadow-sheet sm:p-7">

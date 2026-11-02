@@ -629,14 +629,17 @@ export const aiRequests = sqliteTable(
   (t) => [index("ai_requests_company_created_idx").on(t.companyId, t.createdAt), index("ai_requests_created_idx").on(t.createdAt)],
 );
 
-/** Nieudane logowania z ostatnich minut: blokada zgadywania haseł. Starsze niż doba są usuwane. */
+/**
+ * Nieudane logowania z ostatnich 15 minut: blokada zgadywania haseł. Bez samego adresu e-mail i IP:
+ * kolumny email i ip trzymają ich skrót HMAC z kluczem spoza bazy (server/limits.ts). Starsze wpisy są usuwane.
+ */
 export const loginAttempts = sqliteTable(
   "login_attempts",
   {
     id: text("id").primaryKey(),
-    email: text("email").notNull(),
-    ip: text("ip"),
+    emailHash: text("email").notNull(),
+    ipHash: text("ip"),
     createdAt: createdAt(),
   },
-  (t) => [index("login_attempts_email_idx").on(t.email, t.createdAt), index("login_attempts_ip_idx").on(t.ip, t.createdAt)],
+  (t) => [index("login_attempts_email_idx").on(t.emailHash, t.createdAt), index("login_attempts_ip_idx").on(t.ipHash, t.createdAt)],
 );

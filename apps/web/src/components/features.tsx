@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { CalendarDays, Check, FilePlus2, History, Printer, Smartphone, Tags } from "lucide-react";
 import { ClientOfferShot, PayrollShot, ResultShot, ScheduleShot } from "@/components/feature-shots";
 import { Container, pl, SectionHeading } from "@/components/ui";
+import { aiConfigured } from "@/server/ai-config";
 
 const rows: { id: string; title: string; text: string; points: string[]; plan?: string; shot: ReactNode }[] = [
   {
@@ -53,13 +54,19 @@ const rows: { id: string; title: string; text: string; points: string[]; plan?: 
   },
 ];
 
-const more: { icon: LucideIcon; title: string; text: string }[] = [
+/** `textAiSoon`: opis, gdy wyceny AI jeszcze nie działają na tym serwerze. */
+const more: { icon: LucideIcon; title: string; text: string; textAiSoon?: string }[] = [
   {
     icon: FilePlus2,
     title: "Prace dodatkowe",
     text: "Zakres i cena potwierdzone przez klienta, zanim weźmiesz się za robotę spoza oferty.",
   },
-  { icon: Tags, title: "Katalog stawek", text: "Twoje ceny netto za jednostkę, gotowe do wycen i do szkiców z AI." },
+  {
+    icon: Tags,
+    title: "Katalog stawek",
+    text: "Twoje ceny netto za jednostkę, gotowe do wycen i do szkiców z AI.",
+    textAiSoon: "Twoje ceny netto za jednostkę, gotowe do wycen, a wkrótce także do szkiców z AI.",
+  },
   { icon: Printer, title: "Wydruk i PDF", text: "Zaakceptowaną ofertę klient drukuje albo zapisuje jako PDF." },
   { icon: History, title: "Historia zlecenia", text: "Wysłanie oferty, akceptacja, wpłaty i zmiany statusu z datą i godziną." },
   { icon: CalendarDays, title: "Polskie święta", text: "Kalendarz pokazuje dni wolne i liczy dni robocze w terminie." },
@@ -67,6 +74,7 @@ const more: { icon: LucideIcon; title: string; text: string }[] = [
 ];
 
 export function Features() {
+  const aiSoon = !aiConfigured();
   return (
     <section id="mozliwosci" aria-labelledby="mozliwosci-title" className="border-t border-line py-16 md:py-24">
       <Container>
@@ -109,14 +117,14 @@ export function Features() {
         <div className="mt-20 border-t border-line pt-12">
           <h3 className="heading text-2xl">Poza tym</h3>
           <ul className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {more.map(({ icon: Icon, title, text }) => (
+            {more.map(({ icon: Icon, title, text, textAiSoon }) => (
               <li key={title} className="flex gap-4">
                 <span className="flex size-10 shrink-0 items-center justify-center rounded-md bg-surface text-ink shadow-sheet">
                   <Icon aria-hidden="true" size={20} strokeWidth={1.75} />
                 </span>
                 <div>
                   <p className="font-semibold">{title}</p>
-                  <p className="mt-1 text-ink-muted">{pl(text)}</p>
+                  <p className="mt-1 text-ink-muted">{pl(aiSoon && textAiSoon ? textAiSoon : text)}</p>
                 </div>
               </li>
             ))}

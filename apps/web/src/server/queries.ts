@@ -24,6 +24,7 @@ import { addDays, type ISODate } from "@/lib/dates";
 import { jobFinancials } from "@/lib/job-math";
 import { addMonths, addMonthSummaries, earningsCents, monthOf, monthRange, summarizeMonth, ZERO_MONTH, type Month } from "@/lib/payroll";
 import { planFeatures, type Plan } from "@/lib/plans";
+import { isDemoCompany } from "@/server/auth";
 
 /**
  * Warstwa dostępu do danych. Każda funkcja przyjmuje companyId z sesji
@@ -452,6 +453,8 @@ export async function getClientPortal(token: string) {
     quote,
     handover,
     financials: jobFinancials({ quote, changeOrders: job.changeOrders, payments: job.payments, costs: [] }),
+    /** Zlecenie z konta demo: klient widzi prośbę o zmyślone imię i nazwisko. */
+    demo: await isDemoCompany(job.companyId),
   };
 }
 

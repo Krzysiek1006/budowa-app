@@ -10,7 +10,7 @@ import { formatDayShort, isoInPoland } from "@/lib/dates";
 import type { FormState } from "@/lib/form-state";
 import { formatHours } from "@/lib/payroll";
 import { earliestWorkDate, workDateAllowed, WORK_DATE_WINDOW_DAYS } from "@/lib/worker-app";
-import { endSession, getCurrentUser, requireWorker, startSession } from "@/server/auth";
+import { endSession, getCurrentUser, isDemoCompany, requireWorker, startSession } from "@/server/auth";
 import { newId } from "@/server/ids";
 import { touchJob } from "@/server/job-access";
 import { OPEN_JOB_STATUSES } from "@/server/queries";
@@ -25,7 +25,9 @@ export async function enterAsWorker(formData: FormData) {
   // Szef, który otworzy link u siebie, nie zostaje przez przypadek wylogowany z panelu.
   const current = await getCurrentUser();
   if (current && current.role !== "worker") redirect("/panel");
-  await startSession(access.userId);
+  // Telefon zapamiętujemy na 30 dni tylko wtedy, gdy pracownik sam to zaznaczył. W demo nigdy: konto zniknie następnego dnia.
+  const remember = formData.get("remember") === "on" && !(await isDemoCompany(access.companyId));
+  await startSession(access.userId, { remember });
   redirect("/pracownik");
 }
 

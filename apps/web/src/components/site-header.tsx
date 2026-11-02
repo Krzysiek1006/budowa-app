@@ -15,8 +15,10 @@ const links = [
   { href: "#kontakt", label: "Kontakt" },
 ];
 
-export function SiteHeader() {
+/** `aiSoon`: wyceny AI jeszcze nie działają na tym serwerze, więc menu mówi „wkrótce”. */
+export function SiteHeader({ aiSoon }: { aiSoon: boolean }) {
   const [open, setOpen] = useState(false);
+  const items = aiSoon ? links.map((link) => (link.href === "#wyceny-ai" ? { ...link, label: "Wyceny AI (wkrótce)" } : link)) : links;
   const menuId = useId();
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export function SiteHeader() {
 
         <nav aria-label="Główna" className="ml-auto hidden lg:block">
           <ul className="flex items-center gap-1">
-            {links.map((link) => (
+            {items.map((link) => (
               <li key={link.href}>
                 <a
                   href={link.href}
@@ -87,7 +89,7 @@ export function SiteHeader() {
       <div id={menuId} hidden={!open} className="border-t border-line bg-page lg:hidden">
         <nav aria-label="Główna, wersja na telefon" className="mx-auto w-full max-w-page px-4 py-3 sm:px-6">
           <ul className="flex flex-col">
-            {links.map((link) => (
+            {items.map((link) => (
               <li key={link.href}>
                 <a
                   href={link.href}

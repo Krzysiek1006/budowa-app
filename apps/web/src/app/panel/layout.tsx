@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { LogOut, Plus } from "lucide-react";
+import { DemoNotice } from "@/components/panel/demo-notice";
 import { ActiveBottomNav, ActiveSidebarNav, BASIC_FEATURES, BottomNav, SidebarNav } from "@/components/panel/nav";
 import { Avatar } from "@/components/panel/primitives";
 import { buttonClasses, Wordmark } from "@/components/ui";
@@ -61,7 +62,12 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
           tabIndex={-1}
           className="outline-none lg:min-h-[calc(100dvh-1rem)] lg:rounded-xl lg:bg-surface lg:shadow-sheet"
         >
-          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">{children}</div>
+          <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-10 lg:py-9">
+            {children}
+            <Suspense fallback={null}>
+              <DemoNotice />
+            </Suspense>
+          </div>
         </main>
       </div>
 

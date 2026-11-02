@@ -13,6 +13,7 @@ import { formatPLN } from "@/lib/money";
 import { formatMonth } from "@/lib/payroll";
 import { planFeatures } from "@/lib/plans";
 import { daysSinceContact, reminderMessage, reminderSubject, REMIND_AFTER_DAYS, type ReminderTopic } from "@/lib/reminders";
+import { aiConfigured } from "@/server/ai-config";
 import { requireUser } from "@/server/auth";
 import { siteOrigin } from "@/server/origin";
 import { getDashboard } from "@/server/queries";
@@ -85,6 +86,8 @@ async function Dashboard() {
   const data = await getDashboard(user.company.id, user.company.plan, today);
   const features = planFeatures(user.company.plan);
   const origin = await siteOrigin();
+  // Jak na stronie wyceny: w produkcji bez klucza nie ma AI (lokalnie jest przykład bez AI), więc nie obiecujemy go na pulpicie.
+  const aiOff = !aiConfigured() && process.env.NODE_ENV === "production";
   const firstSteps = [
     {
       href: "/panel/ustawienia",
@@ -96,7 +99,12 @@ async function Dashboard() {
     ...(features.workers
       ? [{ href: "/panel/pracownicy", title: "Dodaj pracowników", meta: "Ze stawką za godzinę, żeby liczyć wypłaty.", done: data.workerCount > 0 }]
       : []),
-    { href: "/panel/zlecenia/nowe", title: "Utwórz pierwsze zlecenie", meta: "Potem wycena, także z AI, i link dla klienta.", done: false },
+    {
+      href: "/panel/zlecenia/nowe",
+      title: "Utwórz pierwsze zlecenie",
+      meta: aiOff ? "Potem wycena z katalogu stawek i link dla klienta." : "Potem wycena, także z AI, i link dla klienta.",
+      done: false,
+    },
   ];
 
   return (
@@ -222,7 +230,7 @@ async function Dashboard() {
                         : "przygotuj wycenę"
                   }`}
                   aside={
-                    job.quote ? undefined : (
+                    job.quote || aiOff ? undefined : (
                       <span className="inline-flex items-center gap-1 rounded-full bg-muted px-2 py-0.5 text-xs font-semibold text-ink">
                         <Sparkles aria-hidden="true" size={12} strokeWidth={2} />
                         AI

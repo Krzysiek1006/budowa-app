@@ -66,8 +66,8 @@ export async function addSampleData(companyId: string, plan: Plan = "firma", tod
   const crewIds = { e1: newId(), e2: newId() };
   if (plan === "firma") {
     await db.insert(crews).values([
-      { id: crewIds.e1, companyId, name: "Ekipa 1", members: "Malowanie i gładzie", phone: "600 100 001" },
-      { id: crewIds.e2, companyId, name: "Ekipa 2", members: "Łazienki i płytki", phone: "600 100 002" },
+      { id: crewIds.e1, companyId, name: "Ekipa 1", members: "Malowanie i gładzie", phone: "000 100 001" },
+      { id: crewIds.e2, companyId, name: "Ekipa 2", members: "Łazienki i płytki", phone: "000 100 002" },
     ]);
   }
   const workerIds = { marek: newId(), tomasz: newId(), oleh: newId(), pawel: newId(), wiktor: newId(), kamil: newId() };
@@ -94,8 +94,8 @@ export async function addSampleData(companyId: string, plan: Plan = "firma", tod
   const subIds = { klima: newId(), elektro: newId() };
   if (plan === "firma") {
     await db.insert(subcontractors).values([
-      { id: subIds.klima, companyId, name: "Klima-Serwis Kamil Wróbel", trade: "klimatyzacja", phone: "600 200 001", notes: "Dane przykładowe." },
-      { id: subIds.elektro, companyId, name: "Elektro-Max", trade: "elektryka", phone: "600 200 002", email: "biuro@example.com", notes: "Dane przykładowe." },
+      { id: subIds.klima, companyId, name: "Klima-Serwis Kamil Wróbel", trade: "klimatyzacja", phone: "000 200 001", notes: "Dane przykładowe." },
+      { id: subIds.elektro, companyId, name: "Elektro-Max", trade: "elektryka", phone: "000 200 002", email: "biuro@example.com", notes: "Dane przykładowe." },
     ]);
   }
 
@@ -118,12 +118,12 @@ export async function addSampleData(companyId: string, plan: Plan = "firma", tod
   }
 
   const clientRows = [
-    { key: "nowak", name: "Anna Nowak", phone: "600 000 001", email: "anna.nowak@example.com", address: "ul. Klonowa 7/12, Wrocław" },
-    { key: "zielinski", name: "Piotr Zieliński", phone: "600 000 002", email: null, address: "ul. Polna 12, Wrocław" },
-    { key: "wojcik", name: "Katarzyna Wójcik", phone: "600 000 003", email: "k.wojcik@example.com", address: "ul. Leśna 3, Wrocław" },
-    { key: "wspolnota", name: "Wspólnota Mieszkaniowa Długa 20", phone: "71 000 00 20", email: "zarzad@example.com", address: "ul. Długa 20, Wrocław" },
-    { key: "biuro", name: "Biuro przy Rynku 5", phone: "71 000 00 05", email: "biuro@example.com", address: "Rynek 5, Wrocław" },
-    { key: "kowalski", name: "Jan Kowalski", phone: "600 000 006", email: null, address: "ul. Sadowa 2, Oława" },
+    { key: "nowak", name: "Anna Nowak", phone: "000 000 001", email: "anna.nowak@example.com", address: "ul. Klonowa 7/12, Wrocław" },
+    { key: "zielinski", name: "Piotr Zieliński", phone: "000 000 002", email: null, address: "ul. Polna 12, Wrocław" },
+    { key: "wojcik", name: "Katarzyna Wójcik", phone: "000 000 003", email: "k.wojcik@example.com", address: "ul. Leśna 3, Wrocław" },
+    { key: "wspolnota", name: "Wspólnota Mieszkaniowa Długa 20", phone: "000 000 004", email: "zarzad@example.com", address: "ul. Długa 20, Wrocław" },
+    { key: "biuro", name: "Biuro przy Rynku 5", phone: "000 000 005", email: "biuro@example.com", address: "Rynek 5, Wrocław" },
+    { key: "kowalski", name: "Jan Kowalski", phone: "000 000 006", email: null, address: "ul. Sadowa 2, Oława" },
   ];
   const clientIds: Record<string, string> = {};
   await db.insert(clients).values(

@@ -5,6 +5,7 @@ import { PlanForm } from "@/components/panel/plan-picker";
 import { Card, DefinitionList, PageHeader, SkeletonBlock } from "@/components/panel/primitives";
 import { buttonClasses } from "@/components/ui";
 import { planInfo } from "@/lib/plans";
+import { aiConfigured } from "@/server/ai-config";
 import { logout } from "@/server/actions/auth";
 import { requireUser } from "@/server/auth";
 import { CompanyForm } from "./company-form";
@@ -48,7 +49,7 @@ async function Settings() {
       </div>
       <Card id="plan" title="Pakiet" description={`Teraz: ${planInfo[user.company.plan].name}. Od pakietu zależy, co widzisz w menu.`}>
         {user.role === "owner" ? (
-          <PlanForm plan={user.company.plan} />
+          <PlanForm plan={user.company.plan} aiSoon={!aiConfigured()} />
         ) : (
           <p className="text-sm text-ink-muted">Pakiet zmienia właściciel konta.</p>
         )}

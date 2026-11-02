@@ -6,6 +6,7 @@ import { SkeletonBlock } from "@/components/panel/primitives";
 import { brand } from "@/content/brand";
 import { isPlan } from "@/lib/plans";
 import { demoLogin } from "@/server/actions/auth";
+import { aiConfigured } from "@/server/ai-config";
 import { demoLoginEnabled } from "@/server/auth";
 import { registrationOpen } from "@/server/registration";
 import { RegisterForm } from "../auth-forms";
@@ -61,5 +62,5 @@ function RegistrationClosed() {
 /** Pakiet wybrany na stronie głównej (`?pakiet=solo`) jest od razu zaznaczony. */
 async function RegisterFormForPlan({ searchParams }: { searchParams: SearchParams }) {
   const { pakiet } = await searchParams;
-  return <RegisterForm defaultPlan={isPlan(pakiet) ? pakiet : undefined} />;
+  return <RegisterForm defaultPlan={isPlan(pakiet) ? pakiet : undefined} aiSoon={!aiConfigured()} />;
 }

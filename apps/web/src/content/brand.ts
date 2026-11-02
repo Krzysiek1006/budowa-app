@@ -7,4 +7,7 @@ export const brand = {
   tagline: "zlecenia, wyceny i ekipa w jednym miejscu",
   description:
     "Program dla firm budowlanych, remontowych i instalacyjnych. Wyceny także z AI ze zdjęć i opisu, zlecenia, kalendarz, pracownicy, podwykonawcy i rozliczenia. W biurze i na budowie, z telefonu.",
+  /** Ten sam opis, gdy wyceny AI jeszcze nie działają na serwerze. */
+  descriptionAiSoon:
+    "Program dla firm budowlanych, remontowych i instalacyjnych. Wyceny z katalogu stawek (a wkrótce także z AI), zlecenia, kalendarz, pracownicy, podwykonawcy i rozliczenia. W biurze i na budowie, z telefonu.",
 } as const;

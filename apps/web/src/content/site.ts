@@ -3,7 +3,9 @@ import type { Plan } from "@/lib/plans";
 
 /**
  * Dane strony do uzupełnienia przed publikacją.
- * Każde pole ustawione na `null` wyświetla się na stronie jako oznaczone pole, np. [CENA].
+ * Puste pola kontaktu i firmy (`null`) wyświetlają się na stronie jako oznaczone pole, np. [TELEFON].
+ * Pakiet bez ceny pokazuje „Cenę podamy wkrótce”. Gdy wpiszesz choć jedną cenę, uzupełnij też tax i basis,
+ * inaczej pod cennikiem pojawią się [netto / brutto] i [za całą firmę / za użytkownika].
  */
 export const site = {
   name: brand.name,

@@ -16,9 +16,7 @@ const MODEL = process.env.AI_QUOTE_MODEL || "claude-opus-5-5";
 
 export type ImageMediaType = "image/jpeg" | "image/png" | "image/webp" | "image/gif";
 
-export function aiConfigured(): boolean {
-  return Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
-}
+export { aiConfigured } from "@/server/ai-config";
 
 let client: Anthropic | null = null;
 

@@ -21,7 +21,7 @@ import { excelAmount, excelHours, toCsv } from "./csv.ts";
 import { normalizeNip } from "./nip.ts";
 import { payrollCsv } from "./payroll-export.ts";
 import { addMonths, earningsCents, formatHours, formatMonth, monthRange, parseHoursToMinutes, summarizeMonth } from "./payroll.ts";
-import { planFeatures } from "./plans.ts";
+import { planFeatureList, planFeatures } from "./plans.ts";
 import { daysSinceContact, reminderMessage, reminderSubject, REMIND_AFTER_DAYS } from "./reminders.ts";
 import { STARTER_PRICE_LIST, starterTemplates } from "./starter-data.ts";
 import { assignmentsForWorker, earliestWorkDate, workDateAllowed } from "./worker-app.ts";
@@ -519,4 +519,12 @@ test("lista płac do Excela: podsumowanie, godziny dzień po dniu, zaliczki i wy
   assert.equal(lines[5], "Razem;;;;7,5;285,00;300,00;0,00;-15,00");
   assert.ok(lines.includes("2026-10-30;Paweł Sowa;bez zlecenia;7,5;38,00;285,00;"));
   assert.ok(lines.includes("2026-10-14;Paweł Sowa;zaliczka;300,00;gotówka"));
+});
+
+test("pakiety: bez klucza AI na serwerze wyceny AI są opisane jako „wkrótce”", () => {
+  assert.ok(planFeatureList("solo", false).includes("Wyceny z katalogu stawek i wyceny AI"));
+  const soon = planFeatureList("solo", true);
+  assert.ok(soon.includes("Wyceny z katalogu stawek, wyceny AI wkrótce"));
+  assert.ok(!soon.some((feature) => feature === "Wyceny z katalogu stawek i wyceny AI"));
+  assert.deepEqual(planFeatureList("firma", true), planFeatureList("firma", false));
 });

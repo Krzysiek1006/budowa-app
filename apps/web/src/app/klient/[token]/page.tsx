@@ -123,6 +123,12 @@ async function Portal({ params }: { params: Params }) {
       </header>
 
       <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+        {job.demo ? (
+          <p className="rounded-lg border border-dashed border-line-strong/60 px-4 py-3 text-sm print:hidden">
+            <span className="font-semibold">To zlecenie z konta demo.</span>{" "}
+            <span className="text-ink-muted">Zostaw zmyślone imię i nazwisko: konto demo oglądają też inni odwiedzający.</span>
+          </p>
+        ) : null}
         <div>
           <p className="text-sm text-ink-muted">Zlecenie dla: {job.client.name}</p>
           <h1 className="heading mt-1 text-3xl">{job.title}</h1>
@@ -245,14 +251,14 @@ async function Portal({ params }: { params: Params }) {
                   <h3 className="heading text-lg">Akceptacja oferty</h3>
                   {validUntil ? <p className="text-sm text-ink-muted">Oferta jest ważna do {formatDateLong(validUntil)}.</p> : null}
                 </div>
-                <AcceptQuoteForm token={job.clientToken} offerLabel={offerLabel} />
+                <AcceptQuoteForm token={job.clientToken} offerLabel={offerLabel} demo={job.demo} />
                 <details className="rounded-md border border-line p-4">
                   <summary className="cursor-pointer font-semibold">Nie akceptujesz oferty?</summary>
                   <p className="mt-2 text-sm text-ink-muted">
                     Daj znać wykonawcy, zadzwoń albo napisz. Możesz też oznaczyć ofertę jako nieprzyjętą.
                   </p>
                   <div className="mt-3">
-                    <RejectQuoteForm token={job.clientToken} />
+                    <RejectQuoteForm token={job.clientToken} demo={job.demo} />
                   </div>
                 </details>
               </div>
@@ -299,7 +305,7 @@ async function Portal({ params }: { params: Params }) {
                   </p>
                   {order.status === "sent" ? (
                     <div className="mt-4 print:hidden">
-                      <DecideChangeOrderForm token={job.clientToken} changeOrderId={order.id} title={order.title} />
+                      <DecideChangeOrderForm token={job.clientToken} changeOrderId={order.id} title={order.title} demo={job.demo} />
                     </div>
                   ) : order.decidedAt ? (
                     <p className="mt-2 text-xs text-ink-muted">
@@ -342,6 +348,7 @@ async function Portal({ params }: { params: Params }) {
                 </div>
                 <ConfirmHandoverForm
                   token={job.clientToken}
+                  demo={job.demo}
                   version={handover.updatedAt.getTime()}
                   confirmLabel={
                     defectsToFix
@@ -357,7 +364,7 @@ async function Portal({ params }: { params: Params }) {
                     Opisz, co trzeba poprawić. Wykonawca zobaczy to u siebie i przygotuje poprawiony protokół.
                   </p>
                   <div className="mt-3">
-                    <HandoverRemarksForm token={job.clientToken} />
+                    <HandoverRemarksForm token={job.clientToken} demo={job.demo} />
                   </div>
                 </details>
               </div>

@@ -1,5 +1,6 @@
 import { HandHelping, MessageCircleQuestion } from "lucide-react";
 import { Container, pl, SectionHeading } from "@/components/ui";
+import { aiConfigured } from "@/server/ai-config";
 
 const steps = [
   {
@@ -17,13 +18,22 @@ const steps = [
 ];
 
 export function AiQuotes() {
+  // Bez klucza API funkcja jeszcze nie działa: sekcja zapowiada ją jako „wkrótce”.
+  const aiSoon = !aiConfigured();
   return (
     <section id="wyceny-ai" aria-labelledby="wyceny-ai-title" className="border-t border-line py-16 md:py-24">
       <Container>
         <SectionHeading
           id="wyceny-ai-title"
+          eyebrow={
+            aiSoon ? <span className="inline-flex rounded-full bg-accent px-3 py-1 text-sm font-semibold text-ink">Wkrótce</span> : undefined
+          }
           title="Wycena ze zdjęć i opisu"
-          lead="Na oględzinach robisz zdjęcia i zapisujesz, co trzeba zrobić. AI przygotowuje szkic wyceny, a Ty decydujesz, co z niego bierzesz."
+          lead={
+            aiSoon
+              ? "Na oględzinach zrobisz zdjęcia i zapiszesz, co trzeba zrobić. AI przygotuje szkic wyceny, a Ty zdecydujesz, co z niego bierzesz. Do tego czasu wycenę składasz z katalogu stawek i szablonów."
+              : "Na oględzinach robisz zdjęcia i zapisujesz, co trzeba zrobić. AI przygotowuje szkic wyceny, a Ty decydujesz, co z niego bierzesz."
+          }
         />
 
         <ol className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">

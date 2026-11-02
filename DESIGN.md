@@ -70,7 +70,7 @@ Barlow (tekst, 400–700) i Barlow Semi Condensed (nagłówki i duże liczby, 50
 - **Chip statusu:** kropka i słowo na miękkim tle: nowe `muted`, oferta wysłana `warning`, zaakceptowane `info`, w realizacji `accent`, zakończone `success`, rozliczone i anulowane `muted`.
 - **Kafel liczby:** etykieta `sm`, wartość `figure` 28 px; najważniejszy kafel na odblaskowym tle.
 - **Awatar:** inicjały na miękkim tle, kolor stały dla tej samej osoby.
-- **Pole do uzupełnienia:** chip z przerywaną ramką `line-strong` na tle `accent-soft`, tekst w nawiasach kwadratowych, np. [CENA]. Wartości uzupełnia się w `apps/web/src/content/site.ts`.
+- **Pole do uzupełnienia:** chip z przerywaną ramką `line-strong` na tle `accent-soft`, tekst w nawiasach kwadratowych, np. [TELEFON]. Wartości uzupełnia się w `apps/web/src/content/site.ts`.
 - **Demo i przykłady:** każdy podgląd na stronie głównej ma podpis, że to przykładowe dane; demo ma wyraźną etykietę „Demo na przykładowych danych”.
 
 ## Wykres

@@ -7,6 +7,7 @@ import { Hero } from "@/components/hero";
 import { Pricing } from "@/components/pricing";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
+import { aiConfigured } from "@/server/ai-config";
 
 export default function Home() {
   return (
@@ -17,7 +18,7 @@ export default function Home() {
       >
         Przejdź do treści
       </a>
-      <SiteHeader />
+      <SiteHeader aiSoon={!aiConfigured()} />
       <main id="tresc" tabIndex={-1} className="outline-none">
         <Hero />
         <AiQuotes />

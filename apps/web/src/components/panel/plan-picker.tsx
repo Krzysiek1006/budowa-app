@@ -4,11 +4,11 @@ import { useActionState } from "react";
 import { Check } from "lucide-react";
 import { FormAlert, SubmitButton } from "@/components/panel/forms";
 import { initialFormState } from "@/lib/form-state";
-import { planInfo, PLANS, type Plan } from "@/lib/plans";
+import { planFeatureList, planInfo, PLANS, type Plan } from "@/lib/plans";
 import { updatePlan } from "@/server/actions/company";
 
 /** Trzy karty pakietów jako pola wyboru. Używane w rejestracji i w ustawieniach. */
-export function PlanOptions({ defaultPlan, idPrefix }: { defaultPlan: Plan; idPrefix: string }) {
+export function PlanOptions({ defaultPlan, idPrefix, aiSoon }: { defaultPlan: Plan; idPrefix: string; aiSoon: boolean }) {
   return (
     <div className="grid gap-3 md:grid-cols-3">
       {PLANS.map((plan) => {
@@ -38,7 +38,7 @@ export function PlanOptions({ defaultPlan, idPrefix }: { defaultPlan: Plan; idPr
             </span>
             <span className="mt-1 text-sm text-ink-muted">{info.forWhom}</span>
             <ul className="mt-3 space-y-1.5 text-sm">
-              {info.features.map((feature) => (
+              {planFeatureList(plan, aiSoon).map((feature) => (
                 <li key={feature} className="flex gap-2">
                   <Check aria-hidden="true" size={15} strokeWidth={2.25} className="mt-0.5 shrink-0 text-success" />
                   {feature}
@@ -52,13 +52,13 @@ export function PlanOptions({ defaultPlan, idPrefix }: { defaultPlan: Plan; idPr
   );
 }
 
-export function PlanForm({ plan }: { plan: Plan }) {
+export function PlanForm({ plan, aiSoon }: { plan: Plan; aiSoon: boolean }) {
   const [state, action] = useActionState(updatePlan, initialFormState);
   return (
     <form action={action} className="space-y-4">
       <fieldset>
         <legend className="sr-only">Pakiet</legend>
-        <PlanOptions defaultPlan={plan} idPrefix="settings-plan" />
+        <PlanOptions defaultPlan={plan} idPrefix="settings-plan" aiSoon={aiSoon} />
       </fieldset>
       <p className="text-sm text-ink-muted">
         Zmiana działa od razu. Po zmianie na mniejszy pakiet dane pracowników, ekip i podwykonawców zostają w bazie, tylko znikają z

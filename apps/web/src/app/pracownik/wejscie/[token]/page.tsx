@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { SubmitButton } from "@/components/panel/forms";
+import { CheckboxField, SubmitButton } from "@/components/panel/forms";
 import { SkeletonBlock } from "@/components/panel/primitives";
 import { enterAsWorker } from "@/server/actions/worker-app";
-import { getCurrentUser } from "@/server/auth";
+import { getCurrentUser, isDemoCompany } from "@/server/auth";
 import { findWorkerAccess } from "@/server/worker-access";
 
 export const metadata: Metadata = { title: "Wejście do konta" };
@@ -53,6 +53,9 @@ async function Entry({ params }: { params: Params }) {
     );
   }
 
+  // Pracownik z konta demo znika razem z demo następnego dnia, więc nie proponujemy zapamiętania na 30 dni.
+  const demo = await isDemoCompany(access.companyId);
+
   return (
     <div className="space-y-5">
       <div>
@@ -60,14 +63,24 @@ async function Entry({ params }: { params: Params }) {
         <h1 className="heading mt-1 text-3xl">Cześć, {access.workerName.split(/\s+/)[0]}</h1>
         <p className="mt-2 text-ink-muted">Tu wpisujesz swoje godziny i widzisz, gdzie pracujesz w najbliższych dniach.</p>
       </div>
-      <form action={enterAsWorker}>
+      <form action={enterAsWorker} className="space-y-5">
         <input type="hidden" name="token" value={token} />
+        {demo ? null : (
+          <CheckboxField
+            id="worker-remember"
+            name="remember"
+            label="Zapamiętaj ten telefon na 30 dni"
+            description="Plik cookie zapamięta logowanie, więc nie trzeba będzie za każdym razem otwierać linku. Bez zaznaczenia logowanie wygaśnie najpóźniej po 12 godzinach i trzeba będzie znowu otworzyć link od szefa."
+          />
+        )}
         <SubmitButton variant="accent" size="lg" className="w-full" pendingLabel="Otwieranie…">
           Wejdź
         </SubmitButton>
       </form>
       <p className="text-sm text-ink-muted">
-        Po wejściu dodaj tę stronę do ekranu głównego telefonu (menu przeglądarki, „Dodaj do ekranu głównego”), żeby mieć ją pod ręką.
+        {demo
+          ? "To pracownik z konta demo: jego konto zniknie przy pierwszym wejściu do demo następnego dnia."
+          : "Jeśli zaznaczysz „Zapamiętaj ten telefon”, po wejściu dodaj tę stronę do ekranu głównego (menu przeglądarki, „Dodaj do ekranu głównego”). Bez zaznaczenia następnym razem wejdziesz znowu przez link od szefa."}
       </p>
     </div>
   );

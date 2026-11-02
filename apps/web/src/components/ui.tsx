@@ -42,7 +42,7 @@ export function pl(text: string) {
   return text.replace(/(?<=^|[\s(„])([aiouwzAIOUWZ])\s+(?=\S)/g, "$1 ");
 }
 
-/** Oznaczone pole do uzupełnienia, np. [CENA]. */
+/** Oznaczone pole do uzupełnienia, np. [TELEFON]. */
 export function Placeholder({ label }: { label: string }) {
   return (
     <span

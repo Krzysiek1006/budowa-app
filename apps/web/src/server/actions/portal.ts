@@ -5,10 +5,10 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { changeOrders, handovers, jobs, quotes, users } from "@/db/schema";
+import { changeOrders, handovers, jobs, quotes } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { formatPLN } from "@/lib/money";
-import { DEMO_EMAIL } from "@/server/auth";
+import { isDemoCompany } from "@/server/auth";
 import { logEvent } from "@/server/job-access";
 import { checkbox, parseForm, text } from "@/server/validation";
 
@@ -40,13 +40,7 @@ async function jobByToken(token: string) {
     .where(and(eq(jobs.clientToken, token), ne(jobs.status, "cancelled")))
     .limit(1);
   if (!job) return null;
-  // Demo po koncie właściciela: e-mail firmy w demo może zmienić każdy odwiedzający, adresu konta już nie.
-  const [demoOwner] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(and(eq(users.companyId, job.companyId), eq(users.email, DEMO_EMAIL)))
-    .limit(1);
-  return { ...job, demo: Boolean(demoOwner) };
+  return { ...job, demo: await isDemoCompany(job.companyId) };
 }
 
 const acceptSchema = z.object({
