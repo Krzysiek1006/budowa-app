@@ -5,7 +5,7 @@ import { refresh } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { getDb } from "@/db";
-import { changeOrders, companies, handovers, jobs, quotes } from "@/db/schema";
+import { changeOrders, handovers, jobs, quotes, users } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { formatPLN } from "@/lib/money";
 import { DEMO_EMAIL } from "@/server/auth";
@@ -35,12 +35,18 @@ async function jobByToken(token: string) {
   if (!/^[A-Za-z0-9_-]{16,64}$/.test(token)) return null;
   const db = await getDb();
   const [job] = await db
-    .select({ id: jobs.id, companyId: jobs.companyId, status: jobs.status, companyEmail: companies.email })
+    .select({ id: jobs.id, companyId: jobs.companyId, status: jobs.status })
     .from(jobs)
-    .innerJoin(companies, eq(companies.id, jobs.companyId))
     .where(and(eq(jobs.clientToken, token), ne(jobs.status, "cancelled")))
     .limit(1);
-  return job ? { ...job, demo: job.companyEmail === DEMO_EMAIL } : null;
+  if (!job) return null;
+  // Demo po koncie właściciela: e-mail firmy w demo może zmienić każdy odwiedzający, adresu konta już nie.
+  const [demoOwner] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.companyId, job.companyId), eq(users.email, DEMO_EMAIL)))
+    .limit(1);
+  return { ...job, demo: Boolean(demoOwner) };
 }
 
 const acceptSchema = z.object({

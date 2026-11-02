@@ -21,7 +21,7 @@ import {
 } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { JOB_STATUSES, jobStatusLabel, PROPERTY_TYPES } from "@/lib/labels";
-import { requireUser } from "@/server/auth";
+import { DEMO_EMAIL, requireUser } from "@/server/auth";
 import { newId, newPublicToken } from "@/server/ids";
 import { logEvent, ownJobOr404 } from "@/server/job-access";
 import { checkbox, optionalEmail, optionalText, parseForm, text } from "@/server/validation";
@@ -156,6 +156,9 @@ const deleteJobSchema = z.object({
  */
 export async function deleteJob(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
+  if (user.email === DEMO_EMAIL) {
+    return { ok: false, message: "W koncie demo zleceń się nie usuwa: demo jest wspólne dla wszystkich odwiedzających." };
+  }
   const parsed = parseForm(deleteJobSchema, formData);
   if (!parsed.success) return parsed.state;
   const job = await ownJobOr404(user.company.id, parsed.data.jobId);

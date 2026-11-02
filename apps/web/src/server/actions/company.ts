@@ -8,7 +8,7 @@ import { assignments, companies, crews, priceItems } from "@/db/schema";
 import type { FormState } from "@/lib/form-state";
 import { UNITS } from "@/lib/labels";
 import { planInfo, PLANS } from "@/lib/plans";
-import { requireUser } from "@/server/auth";
+import { DEMO_EMAIL, requireUser } from "@/server/auth";
 import { newId } from "@/server/ids";
 import { planBlock } from "@/server/plan-guard";
 import { money, optionalEmail, optionalNip, optionalText, parseForm, text } from "@/server/validation";
@@ -126,6 +126,7 @@ const companySchema = z.object({
 export async function updateCompany(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   if (user.role !== "owner") return { ok: false, message: "Dane firmy zmienia właściciel konta." };
+  if (user.email === DEMO_EMAIL) return { ok: false, message: "W koncie demo nie zmienisz danych firmy: demo jest wspólne dla wszystkich odwiedzających." };
   const parsed = parseForm(companySchema, formData);
   if (!parsed.success) return parsed.state;
   const db = await getDb();
@@ -139,6 +140,7 @@ export async function updateCompany(_prev: FormState, formData: FormData): Promi
 export async function updatePlan(_prev: FormState, formData: FormData): Promise<FormState> {
   const user = await requireUser();
   if (user.role !== "owner") return { ok: false, message: "Pakiet zmienia właściciel konta." };
+  if (user.email === DEMO_EMAIL) return { ok: false, message: "W koncie demo nie zmienisz pakietu: demo jest wspólne dla wszystkich odwiedzających." };
   const parsed = parseForm(z.object({ plan: z.enum(PLANS) }), formData);
   if (!parsed.success) return { ok: false, message: "Wybierz pakiet." };
   const db = await getDb();

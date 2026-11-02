@@ -15,6 +15,7 @@ import { AcceptQuoteForm, ConfirmHandoverForm, DecideChangeOrderForm, HandoverRe
 
 export const metadata: Metadata = {
   title: "Twoje zlecenie",
+  description: "Oferta, prace dodatkowe, terminy i płatności Twojego zlecenia.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };

@@ -14,6 +14,7 @@ import { PrintButton } from "../portal-forms";
 
 export const metadata: Metadata = {
   title: "Protokół odbioru",
+  description: "Protokół odbioru prac do wydruku albo zapisania jako PDF.",
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
