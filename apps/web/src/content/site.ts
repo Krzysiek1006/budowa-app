@@ -14,7 +14,7 @@ export const site = {
     /** Numer w czytelnej formie, np. "600 000 000". Bez numeru strona nie proponuje dzwonienia. */
     phone: null as string | null,
     /** Adres do kontaktu, w sprawie danych osobowych i zgłaszania treści niezgodnych z prawem (DSA). */
-    email: null as string | null,
+    email: "krzysztof.piorkoo@gmail.com" as string | null,
   },
 
   pricing: {

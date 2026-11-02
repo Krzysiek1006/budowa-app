@@ -97,7 +97,7 @@ export const privacyPolicy: { version: string; intro: string; sections: PolicySe
       "bullets": [
         "Vercel Inc. (USA) – hosting strony i serwery programu,",
         "ChiselStrike Inc., marka Turso (USA) – baza danych,",
-        "dostawca skrzynki e-mail, z której korzysta {{NAZWA}} – wiadomości wysłane na {{EMAIL}},",
+        "Google Ireland Limited (Gmail) – skrzynka, na którą przychodzą wiadomości wysłane na {{EMAIL}},",
         "sąd, policja, prokuratura albo inny organ – gdy zażąda danych na podstawie przepisów, a policja lub prokuratura także bez żądania, gdy treść wskazuje na przestępstwo zagrażające czyjemuś życiu lub bezpieczeństwu (akt o usługach cyfrowych, art. 18)."
       ]
     },
@@ -106,7 +106,8 @@ export const privacyPolicy: { version: string; intro: string; sections: PolicySe
       "paragraphs": [
         "Vercel i Turso to firmy z USA. Program działa na serwerach Vercel w USA (region Waszyngton), a baza Turso też jest w USA. Do bazy trafia wszystko, co zapisuje program, np. dane kont, sesje i wpisy w demo. Dane trafiają więc poza Europejski Obszar Gospodarczy.",
         "Vercel podaje, że ma certyfikat DPF (EU-U.S. Data Privacy Framework, po polsku „ramy ochrony danych UE–USA”). Komisja Europejska uznała w decyzji wykonawczej (UE) 2023/1795, że firmy z tym certyfikatem odpowiednio chronią dane z UE. Listę takich firm znajdziesz na dataprivacyframework.gov.",
-        "{{NAZWA}} nie może dziś wskazać takiego certyfikatu ani innego zabezpieczenia dla Turso: polityka prywatności i regulamin Turso nie wspominają o DPF. {{NAZWA}} korzysta z darmowego planu Turso i nie ma z Turso umowy ze standardowymi klauzulami umownymi, czyli z gotowymi zapisami zatwierdzonymi przez Komisję Europejską."
+        "{{NAZWA}} nie może dziś wskazać takiego certyfikatu ani innego zabezpieczenia dla Turso: polityka prywatności i regulamin Turso nie wspominają o DPF. {{NAZWA}} korzysta z darmowego planu Turso i nie ma z Turso umowy ze standardowymi klauzulami umownymi, czyli z gotowymi zapisami zatwierdzonymi przez Komisję Europejską.",
+        "Wiadomości wysłane na {{EMAIL}} trafiają do Gmaila. Google podaje, że może je przetwarzać na serwerach poza Twoim krajem, że Google LLC ma certyfikat DPF, a tam, gdzie to potrzebne, stosuje standardowe klauzule umowne."
       ]
     },
     {
