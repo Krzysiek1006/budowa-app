@@ -3,6 +3,7 @@ import { SubmitButton } from "@/components/panel/forms";
 import { brand } from "@/content/brand";
 import { demoLogin } from "@/server/actions/auth";
 import { demoLoginEnabled } from "@/server/auth";
+import { registrationOpen } from "@/server/registration";
 import { LoginForm } from "../auth-forms";
 
 export const metadata: Metadata = {
@@ -17,7 +18,7 @@ export default function LoginPage() {
         <p className="mt-2 text-ink-muted">Zlecenia, wyceny i ludzie Twojej firmy.</p>
       </div>
       <div className="rounded-xl bg-surface p-5 shadow-sheet sm:p-7">
-        <LoginForm />
+        <LoginForm canRegister={registrationOpen()} />
       </div>
       {demoLoginEnabled() ? (
         <div className="rounded-xl border border-dashed border-line-strong/50 p-5">

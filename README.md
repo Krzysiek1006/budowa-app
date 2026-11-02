@@ -26,7 +26,7 @@ npm run dev
 
 Aplikacja będzie pod adresem http://localhost:3000. Panel firmy jest pod `/panel`.
 
-Na stronie logowania jest przycisk „Wejdź do konta demo”. Zakłada on konto w pakiecie Firma z przykładowymi klientami, zleceniami, dwiema ekipami, pięcioma pracownikami z godzinami i zaliczkami oraz dwoma podwykonawcami. Konto demo jest wspólne dla wszystkich i odświeża się raz na dobę, dlatego decyzje klienta w demo (akceptacja oferty, prace dodatkowe, odbiór) zapisują się bez adresu IP i przeglądarki, a adresu `demo@ekipo.local` nie da się zarejestrować. Można też założyć własne konto pod `/rejestracja` i wybrać pakiet; link `/rejestracja?pakiet=solo` (albo `zespol`, `firma`) od razu go zaznacza. Baza danych to lokalny plik `apps/web/.data/budowa.db`, który powstaje sam przy pierwszym uruchomieniu. Żeby zacząć od zera, wystarczy go usunąć przy zatrzymanym serwerze.
+Na stronie logowania jest przycisk „Wejdź do konta demo”. Zakłada on konto w pakiecie Firma z przykładowymi klientami, zleceniami, dwiema ekipami, pięcioma pracownikami z godzinami i zaliczkami oraz dwoma podwykonawcami. Konto demo jest wspólne dla wszystkich i odświeża się raz na dobę, dlatego decyzje klienta w demo (akceptacja oferty, prace dodatkowe, odbiór) zapisują się bez adresu IP i przeglądarki, a adresu `demo@ekipo.local` nie da się zarejestrować. Można też założyć własne konto pod `/rejestracja` i wybrać pakiet; link `/rejestracja?pakiet=solo` (albo `zespol`, `firma`) od razu go zaznacza. Rejestracja jest otwarta tylko lokalnie: w wersji produkcyjnej jest zamknięta (strona pokazuje informację i wejście do demo, a akcja `register` odmawia), dopóki nie ustawisz `REGISTRATION_OPEN=1`. Przed otwarciem potrzebne są polityka prywatności i regulamin. Baza danych to lokalny plik `apps/web/.data/budowa.db`, który powstaje sam przy pierwszym uruchomieniu. Żeby zacząć od zera, wystarczy go usunąć przy zatrzymanym serwerze.
 
 Pozostałe polecenia:
 
@@ -91,6 +91,7 @@ Wzór jest w `apps/web/.env.example`. Lokalnie nic nie trzeba ustawiać.
 | `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` | To samo pod nazwami, które ustawia integracja Turso w Vercelu. Używane, gdy nie ma `DATABASE_URL`. |
 | `APP_URL` | Publiczny adres aplikacji, z którego powstają linki dla klientów. |
 | `DEMO_LOGIN` | `1` pokazuje przycisk konta demo także w wersji produkcyjnej. |
+| `REGISTRATION_OPEN` | `1` otwiera zakładanie kont w wersji produkcyjnej. Bez tego jest samo logowanie i demo. |
 | `DB_AUTO_MIGRATE` | `0` wyłącza automatyczne migracje bazy przy pierwszym połączeniu. |
 | `ANTHROPIC_API_KEY` | Klucz do wycen AI. |
 | `AI_QUOTE_MODEL` | Opcjonalnie inny model do wycen AI. |

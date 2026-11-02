@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Check, Plus } from "lucide-react";
 import { ContactTopicLink } from "@/components/contact-topic";
+import { registrationOpen } from "@/server/registration";
 import { buttonClasses, Container, Placeholder, pl, SectionHeading } from "@/components/ui";
 import { basisLabel, site } from "@/content/site";
 import { PLANS, planInfo } from "@/lib/plans";
@@ -13,6 +14,8 @@ function formatPrice(value: number) {
 
 export function Pricing() {
   const { monthlyPrice, tax, basis } = site.pricing;
+  // Przy zamkniętej rejestracji przyciski prowadzą do konta demo zamiast do zakładania konta.
+  const open = registrationOpen();
 
   return (
     <section id="cennik" aria-labelledby="cennik-title" className="border-t border-line py-16 md:py-24">
@@ -42,10 +45,10 @@ export function Pricing() {
                   <span className="text-ink-muted">zł miesięcznie</span>
                 </p>
                 <Link
-                  href={`/rejestracja?pakiet=${plan}`}
+                  href={open ? `/rejestracja?pakiet=${plan}` : "/logowanie"}
                   className={buttonClasses(plan === "solo" ? "secondary" : "primary", "lg", "mt-6 w-full no-underline")}
                 >
-                  Wybierz {info.name}
+                  {open ? `Wybierz ${info.name}` : "Zobacz w koncie demo"}
                 </Link>
                 <ul className="mt-8 space-y-3">
                   {info.features.map((feature) => {

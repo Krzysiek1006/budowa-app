@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { HeroPreview } from "@/components/hero-preview";
 import { buttonClasses, Container, pl } from "@/components/ui";
+import { registrationOpen } from "@/server/registration";
 
 export function Hero() {
   return (
@@ -16,9 +17,15 @@ export function Hero() {
             )}
           </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <Link href="/rejestracja" className={buttonClasses("accent", "lg", "no-underline")}>
-              Załóż konto
-            </Link>
+            {registrationOpen() ? (
+              <Link href="/rejestracja" className={buttonClasses("accent", "lg", "no-underline")}>
+                Załóż konto
+              </Link>
+            ) : (
+              <Link href="/logowanie" className={buttonClasses("accent", "lg", "no-underline")}>
+                Zobacz konto demo
+              </Link>
+            )}
             <a href="#demo" className={buttonClasses("secondary", "lg", "no-underline")}>
               Zobacz, jak to działa
             </a>

@@ -19,6 +19,7 @@ import {
 import { PLANS } from "@/lib/plans";
 import { newId } from "@/server/ids";
 import { clearFailedLogins, clientIp, loginBlocked, recordFailedLogin } from "@/server/limits";
+import { registrationOpen } from "@/server/registration";
 import { addSampleData, addStarterCatalog, addStarterTemplates } from "@/server/sample-data";
 import { checkbox, email, parseForm, text } from "@/server/validation";
 
@@ -40,6 +41,7 @@ const registerSchema = z.object({
 });
 
 export async function register(_prev: FormState, formData: FormData): Promise<FormState> {
+  if (!registrationOpen()) return { ok: false, message: "Zakładanie kont jest na razie wyłączone. Program można obejrzeć na koncie demo." };
   const parsed = parseForm(registerSchema, formData);
   if (!parsed.success) return parsed.state;
   const { companyName, name, email: address, password, plan, sampleData } = parsed.data;

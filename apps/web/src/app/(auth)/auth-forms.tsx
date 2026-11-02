@@ -8,7 +8,7 @@ import { initialFormState } from "@/lib/form-state";
 import { isPlan, type Plan } from "@/lib/plans";
 import { login, register } from "@/server/actions/auth";
 
-export function LoginForm() {
+export function LoginForm({ canRegister }: { canRegister: boolean }) {
   const [state, action] = useActionState(login, initialFormState);
   return (
     <form action={action} noValidate className="space-y-4">
@@ -36,12 +36,14 @@ export function LoginForm() {
       <SubmitButton size="lg" className="w-full" pendingLabel="Logowanie…">
         Zaloguj się
       </SubmitButton>
-      <p className="text-center text-sm text-ink-muted">
-        Nie masz konta?{" "}
-        <Link href="/rejestracja" className="font-semibold text-ink underline">
-          Załóż konto firmy
-        </Link>
-      </p>
+      {canRegister ? (
+        <p className="text-center text-sm text-ink-muted">
+          Nie masz konta?{" "}
+          <Link href="/rejestracja" className="font-semibold text-ink underline">
+            Załóż konto firmy
+          </Link>
+        </p>
+      ) : null}
     </form>
   );
 }
