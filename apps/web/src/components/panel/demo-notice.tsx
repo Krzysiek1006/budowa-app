@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { site } from "@/content/site";
 import { DEMO_EMAIL, getCurrentUser } from "@/server/auth";
 
@@ -26,7 +27,12 @@ export async function DemoNotice() {
             </a>
             .
           </>
-        ) : null}
+        ) : null}{" "}
+        Więcej w{" "}
+        <Link href="/polityka-prywatnosci" className="text-ink underline">
+          polityce prywatności
+        </Link>
+        .
       </span>
     </aside>
   );

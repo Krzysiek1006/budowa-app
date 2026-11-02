@@ -11,8 +11,9 @@ export const site = {
   name: brand.name,
 
   contact: {
-    /** Numer w czytelnej formie, np. "600 000 000". */
+    /** Numer w czytelnej formie, np. "600 000 000". Bez numeru strona nie proponuje dzwonienia. */
     phone: null as string | null,
+    /** Adres do kontaktu, w sprawie danych osobowych i zgłaszania treści niezgodnych z prawem (DSA). */
     email: null as string | null,
   },
 
@@ -25,6 +26,7 @@ export const site = {
     basis: null as "firma" | "uzytkownik" | null,
   },
 
+  /** Kto prowadzi stronę: imię i nazwisko osoby bez firmy albo nazwa firmy. Adres i NIP pokazują się tylko, gdy są. */
   company: {
     name: null as string | null,
     address: null as string | null,

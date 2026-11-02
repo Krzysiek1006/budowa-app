@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Container, Fill, Wordmark } from "@/components/ui";
+import { Container, Fill, Placeholder, Wordmark } from "@/components/ui";
 import { site } from "@/content/site";
 
 async function CopyrightYear() {
@@ -9,6 +9,7 @@ async function CopyrightYear() {
 
 export function SiteFooter() {
   const { name, address, nip } = site.company;
+  const { email } = site.contact;
 
   return (
     <footer className="border-t border-line py-10 text-sm text-ink-muted">
@@ -16,12 +17,34 @@ export function SiteFooter() {
         <div className="space-y-3">
           <Wordmark className="text-ink" />
           <address className="not-italic leading-6">
-            <Fill value={name} label="NAZWA FIRMY" />
+            Stronę prowadzi <Fill value={name} label="IMIĘ I NAZWISKO" />
+            {address ? (
+              <>
+                <br />
+                {address}
+              </>
+            ) : null}
+            {nip ? (
+              <>
+                <br />
+                NIP: {nip}
+              </>
+            ) : null}
             <br />
-            <Fill value={address} label="ADRES" />
-            <br />
-            NIP: <Fill value={nip} label="NIP" />
+            E-mail:{" "}
+            {email ? (
+              <a href={`mailto:${email}`} className="text-ink underline">
+                {email}
+              </a>
+            ) : (
+              <Placeholder label="E-MAIL" />
+            )}
           </address>
+          {/* Punkt kontaktowy z aktu o usługach cyfrowych (DSA art. 11 i 12): do czego służy adres i w jakich językach. */}
+          <p className="max-w-md text-xs">
+            Na ten adres piszesz w sprawie strony, danych osobowych i zgłaszania treści niezgodnych z prawem. To też punkt
+            kontaktowy dla urzędów. Odpowiadamy po polsku i po angielsku.
+          </p>
         </div>
         <nav aria-label="Stopka">
           <ul className="flex flex-col gap-2 md:items-end">

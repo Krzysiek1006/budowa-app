@@ -36,7 +36,16 @@ export function LoginForm({ canRegister }: { canRegister: boolean }) {
         id="login-remember"
         name="remember"
         label="Zapamiętaj mnie na 30 dni"
-        description="Plik cookie zapamięta logowanie w tej przeglądarce. Bez zaznaczenia logowanie wygaśnie najpóźniej po 12 godzinach. Na cudzym komputerze nie zaznaczaj."
+        description={
+          <>
+            Plik cookie zapamięta logowanie w tej przeglądarce. Bez zaznaczenia logowanie wygaśnie najpóźniej po 12 godzinach. Na
+            cudzym komputerze nie zaznaczaj. Zgodę wycofasz, klikając „Wyloguj” (więcej w{" "}
+            <Link href="/polityka-prywatnosci" className="text-ink underline">
+              polityce prywatności
+            </Link>
+            ).
+          </>
+        }
         defaultChecked={state.values?.remember === "on"}
       />
       <FormAlert state={state.ok ? {} : { ok: false, message: state.errors ? undefined : state.message }} />

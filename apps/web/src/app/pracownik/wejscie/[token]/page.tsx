@@ -70,7 +70,16 @@ async function Entry({ params }: { params: Params }) {
             id="worker-remember"
             name="remember"
             label="Zapamiętaj ten telefon na 30 dni"
-            description="Plik cookie zapamięta logowanie, więc nie trzeba będzie za każdym razem otwierać linku. Bez zaznaczenia logowanie wygaśnie najpóźniej po 12 godzinach i trzeba będzie znowu otworzyć link od szefa."
+            description={
+              <>
+                Plik cookie zapamięta logowanie, więc nie trzeba będzie za każdym razem otwierać linku. Bez zaznaczenia logowanie
+                wygaśnie najpóźniej po 12 godzinach. Zgodę wycofasz, klikając „Wyloguj” (więcej w{" "}
+                <Link href="/polityka-prywatnosci" className="text-ink underline">
+                  polityce prywatności
+                </Link>
+                ).
+              </>
+            }
           />
         )}
         <SubmitButton variant="accent" size="lg" className="w-full" pendingLabel="Otwieranie…">

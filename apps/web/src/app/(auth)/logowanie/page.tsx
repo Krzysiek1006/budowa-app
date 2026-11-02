@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { SubmitButton } from "@/components/panel/forms";
 import { brand } from "@/content/brand";
 import { demoLogin } from "@/server/actions/auth";
@@ -35,6 +36,11 @@ export default function LoginPage() {
           </form>
         </div>
       ) : null}
+      <p className="text-sm">
+        <Link href="/polityka-prywatnosci" className="text-ink underline">
+          Polityka prywatności
+        </Link>
+      </p>
     </div>
   );
 }

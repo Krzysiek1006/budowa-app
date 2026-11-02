@@ -6,7 +6,7 @@ import { CircleCheck, Info, TriangleAlert } from "lucide-react";
 import { CONTACT_TOPIC_EVENT, contactTopics, isTopicText, type ContactTopic } from "@/components/contact-topic";
 import { buttonClasses } from "@/components/ui";
 
-type Status = "idle" | "sending" | "demo" | "sent" | "error";
+type Status = "idle" | "sending" | "demo" | "mail" | "sent" | "error";
 type Errors = { name?: string; contact?: string };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -26,7 +26,11 @@ function validate(name: string, contact: string): Errors {
 const inputClass =
   "w-full rounded-md border bg-surface px-3 text-base text-ink placeholder:text-ink-muted aria-[invalid=true]:border-danger";
 
-export function ContactForm({ endpoint }: { endpoint: string | null }) {
+/**
+ * Formularz kontaktu. Z adresem `endpoint` wysyła zgłoszenie. Bez niego, ale z adresem e-mail, przygotowuje wiadomość
+ * w poczcie odwiedzającego (mailto), którą ten wysyła sam. Bez obu działa w trybie demonstracyjnym i niczego nie wysyła.
+ */
+export function ContactForm({ endpoint, email }: { endpoint: string | null; email: string | null }) {
   const [name, setName] = useState("");
   const [contact, setContact] = useState("");
   const [message, setMessage] = useState("");
@@ -53,6 +57,12 @@ export function ContactForm({ endpoint }: { endpoint: string | null }) {
     if (found.name) return nameRef.current?.focus();
     if (found.contact) return contactRef.current?.focus();
 
+    if (!endpoint && email) {
+      const body = [`Imię: ${name.trim()}`, `Kontakt: ${contact.trim()}`, "", message.trim()].join("\n").trim();
+      window.location.href = `mailto:${email}?subject=${encodeURIComponent("Ekipo: prośba o kontakt")}&body=${encodeURIComponent(body)}`;
+      setStatus("mail");
+      return;
+    }
     if (!endpoint) {
       setStatus("demo");
       return;
@@ -83,7 +93,10 @@ export function ContactForm({ endpoint }: { endpoint: string | null }) {
         Zostaw kontakt
       </h3>
 
-      {!endpoint ? (
+      {!endpoint && email ? (
+        <p className="mt-3 text-sm text-ink-muted">Formularz przygotuje wiadomość w Twojej poczcie. Wyślesz ją ze swojej skrzynki.</p>
+      ) : null}
+      {!endpoint && !email ? (
         <p className="mt-3 flex gap-2 rounded-md border border-dashed border-line-strong bg-accent-soft p-3 text-sm">
           <Info aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
           <span>
@@ -164,7 +177,7 @@ export function ContactForm({ endpoint }: { endpoint: string | null }) {
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
         <button type="submit" disabled={status === "sending"} className={buttonClasses("primary", "lg", "w-full sm:w-auto")}>
-          {status === "sending" ? "Wysyłanie…" : "Poproś o kontakt"}
+          {status === "sending" ? "Wysyłanie…" : !endpoint && email ? "Przygotuj e-mail" : "Poproś o kontakt"}
         </button>
       </div>
 
@@ -172,9 +185,18 @@ export function ContactForm({ endpoint }: { endpoint: string | null }) {
         {status === "demo" ? (
           <p className="flex gap-2 rounded-md border border-line-strong bg-page p-3 text-sm">
             <Info aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
+            <span>Wiadomość nie została wysłana, bo formularz działa w wersji demonstracyjnej.</span>
+          </p>
+        ) : null}
+        {status === "mail" ? (
+          <p className="flex gap-2 rounded-md border border-line-strong bg-page p-3 text-sm">
+            <Info aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0" />
             <span>
-              Wiadomość nie została wysłana, bo formularz działa w wersji demonstracyjnej. Zadzwoń albo napisz, dane kontaktowe
-              są w tej sekcji.
+              Otworzyliśmy Twoją pocztę z gotową wiadomością. Wyślij ją stamtąd. Jeśli nic się nie otworzyło, napisz na{" "}
+              <a href={`mailto:${email}`} className="font-semibold text-ink underline">
+                {email}
+              </a>
+              .
             </span>
           </p>
         ) : null}
@@ -187,13 +209,13 @@ export function ContactForm({ endpoint }: { endpoint: string | null }) {
         {status === "error" ? (
           <p className="flex gap-2 rounded-md border border-danger/40 bg-danger-soft p-3 text-sm">
             <TriangleAlert aria-hidden="true" size={16} strokeWidth={1.75} className="mt-0.5 shrink-0 text-danger" />
-            <span>Nie udało się wysłać wiadomości. Spróbuj ponownie albo zadzwoń.</span>
+            <span>Nie udało się wysłać wiadomości. Spróbuj ponownie za chwilę.</span>
           </p>
         ) : null}
       </div>
 
       <p className="mt-5 text-xs text-ink-muted">
-        Dane z formularza wykorzystamy tylko po to, żeby się z Tobą skontaktować. Szczegóły w{" "}
+        Dane z formularza wykorzystamy, żeby odpowiedzieć na Twoją wiadomość. Szczegóły w{" "}
         <Link href="/polityka-prywatnosci" className="text-ink underline">
           polityce prywatności
         </Link>

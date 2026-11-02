@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { CircleCheck, Mail, MapPin, Phone, Printer, TriangleAlert } from "lucide-react";
@@ -453,7 +454,12 @@ async function Portal({ params }: { params: Params }) {
       <footer className="border-t border-line">
         <div className="mx-auto max-w-3xl px-4 py-6 text-xs text-ink-muted sm:px-6">
           {[company.name, company.address, company.nip ? `NIP ${company.nip}` : null].filter(Boolean).join(", ")}
-          <p className="mt-1">Strona zlecenia przygotowana w programie {brand.name}.</p>
+          <p className="mt-1">
+            Strona zlecenia przygotowana w programie {brand.name}.{" "}
+            <Link href="/polityka-prywatnosci" className="text-ink underline print:hidden">
+              Polityka prywatności programu
+            </Link>
+          </p>
         </div>
       </footer>
     </>

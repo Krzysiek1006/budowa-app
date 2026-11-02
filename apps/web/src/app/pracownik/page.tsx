@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { MapPin, Phone, Trash2 } from "lucide-react";
@@ -162,6 +163,11 @@ async function WorkerHome() {
           </SubmitButton>
         </form>
       </div>
+      <p className="text-xs text-ink-muted">
+        <Link href="/polityka-prywatnosci" className="text-ink underline">
+          Polityka prywatności
+        </Link>
+      </p>
     </div>
   );
 }

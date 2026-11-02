@@ -13,26 +13,29 @@ export function Contact() {
           <SectionHeading
             id="kontakt-title"
             title="Sprawdź, jak to zadziała w Twojej firmie"
-            lead="Pokażemy program na przykładzie zleceń, które prowadzisz. Zadzwoń, napisz albo zostaw kontakt, a odezwiemy się."
+            lead={
+              phone
+                ? "Pokażemy program na przykładzie zleceń, które prowadzisz. Zadzwoń, napisz albo zostaw kontakt, a odezwiemy się."
+                : "Pokażemy program na przykładzie zleceń, które prowadzisz. Napisz albo zostaw kontakt, a odezwiemy się."
+            }
           />
           <dl className="mt-8 space-y-5">
-            <div className="flex gap-4">
-              <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-muted">
-                <Phone aria-hidden="true" size={20} strokeWidth={1.75} />
-              </span>
-              <div>
-                <dt className="text-sm text-ink-muted">Telefon</dt>
-                <dd className="text-lg font-semibold">
-                  {phone ? (
+            {/* Telefon jest opcjonalny: bez numeru wiersz znika, a strona nie proponuje dzwonienia. */}
+            {phone ? (
+              <div className="flex gap-4">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-muted">
+                  <Phone aria-hidden="true" size={20} strokeWidth={1.75} />
+                </span>
+                <div>
+                  <dt className="text-sm text-ink-muted">Telefon</dt>
+                  <dd className="text-lg font-semibold">
                     <a href={`tel:${phone.replace(/[^\d+]/g, "")}`} className="text-ink">
                       {phone}
                     </a>
-                  ) : (
-                    <Placeholder label="TELEFON" />
-                  )}
-                </dd>
+                  </dd>
+                </div>
               </div>
-            </div>
+            ) : null}
             <div className="flex gap-4">
               <span className="flex size-11 shrink-0 items-center justify-center rounded-md bg-muted">
                 <Mail aria-hidden="true" size={20} strokeWidth={1.75} />
@@ -52,7 +55,7 @@ export function Contact() {
             </div>
           </dl>
         </div>
-        <ContactForm endpoint={site.contactForm.endpoint} />
+        <ContactForm endpoint={site.contactForm.endpoint} email={email} />
       </Container>
     </section>
   );
